@@ -1,5 +1,16 @@
-import { ExternalLink, MapPin, Pencil, Plus, UserRound, X } from "lucide-react";
-import { useState } from "react";
+import {
+  ClipboardCheck,
+  ExternalLink,
+  House,
+  MapPin,
+  Pencil,
+  Plus,
+  ScanLine,
+  UserRound,
+  UsersRound,
+  X,
+} from "lucide-react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
@@ -39,34 +50,105 @@ import type { Household, HouseholdMember } from "@/types";
 
 type Mark = "verified" | "not_verified";
 
-function StatusCard({
-  areaId,
-  household,
-  canManage,
-}: {
-  areaId: string;
+interface SurveyCardProps {
   household: Household;
   canManage: boolean;
+  update: ReturnType<typeof useUpdateHousehold>;
+  busy: boolean;
+}
+
+function SurveyChecklist({
+  household,
+  members,
+}: {
+  household: Household;
+  members: ReturnType<typeof useMembers>;
 }) {
   const { t } = useTranslation();
-  const update = useUpdateHousehold(areaId, household.id);
   const status = statusFromTags(household.tags);
+  const hasLocation = !!formatPoint(household.latitude, household.longitude);
+  const sections = [
+    {
+      id: "mtm-survey-visit",
+      icon: ClipboardCheck,
+      label: t("mtm__visit_status"),
+      value: t(`mtm__status_${status}`),
+    },
+    {
+      id: "mtm-survey-location",
+      icon: MapPin,
+      label: t("mtm__location"),
+      value: t(hasLocation ? "mtm__location_saved_short" : "mtm__no_location"),
+    },
+    {
+      id: "mtm-survey-people",
+      icon: UsersRound,
+      label: t("mtm__people"),
+      value: members.data
+        ? t("mtm__survey_people_recorded", { count: members.data.count })
+        : t(members.error ? "mtm__survey_count_unavailable" : "mtm__loading"),
+    },
+  ];
 
   return (
-    <Card className="flex flex-col gap-3">
-      <h2 className="text-base font-medium text-foreground">
+    <nav
+      aria-label={t("mtm__survey_checklist")}
+      className="grid grid-cols-3 gap-2"
+    >
+      {sections.map(({ id, icon: Icon, label, value }) => (
+        <button
+          key={id}
+          type="button"
+          className="flex min-h-22 min-w-0 flex-col items-start gap-1 rounded-lg border border-border bg-card px-2.5 py-2.5 text-left hover:bg-soft-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-3"
+          onClick={() => {
+            const section = document.getElementById(id);
+            section?.focus({ preventScroll: true });
+            section?.scrollIntoView({ block: "start" });
+          }}
+        >
+          <Icon className="size-4 text-primary" aria-hidden="true" />
+          <span className="text-sm leading-tight font-medium text-foreground">
+            {label}
+          </span>
+          <span className="text-xs leading-snug text-muted-foreground">
+            {value}
+          </span>
+        </button>
+      ))}
+    </nav>
+  );
+}
+
+function StatusCard({ household, canManage, update, busy }: SurveyCardProps) {
+  const { t } = useTranslation();
+  const status = statusFromTags(household.tags);
+  const updatingStatus = update.variables?.tags !== undefined;
+  const saving = updatingStatus && update.isPending;
+  const setStatus = (value: Mark | null) => {
+    const next = value ?? "not_visited";
+    if (busy || status === next) return;
+    update.mutate({ tags: tagsForStatus(household.tags, next) });
+  };
+
+  return (
+    <Card
+      id="mtm-survey-visit"
+      tabIndex={-1}
+      aria-labelledby="mtm-visit-heading"
+      aria-busy={saving}
+      className="flex scroll-mt-12 flex-col gap-3 focus-visible:outline-2 focus-visible:outline-ring"
+    >
+      <h2
+        id="mtm-visit-heading"
+        className="text-base font-semibold text-foreground"
+      >
         {t("mtm__visit_status")}
       </h2>
       <Segmented<Mark>
         label={t("mtm__visit_status")}
         value={status === "not_visited" ? null : status}
-        allowClear
-        disabled={!canManage || update.isPending}
-        onChange={(value) =>
-          update.mutate({
-            tags: tagsForStatus(household.tags, value ?? "not_visited"),
-          })
-        }
+        disabled={!canManage || busy}
+        onChange={setStatus}
         options={[
           { value: "verified", label: t("mtm__status_verified"), tone: "ok" },
           {
@@ -76,13 +158,27 @@ function StatusCard({
           },
         ]}
       />
-      <p className="text-xs text-soft-foreground">
-        {status === "not_visited"
-          ? t("mtm__status_hint_none")
-          : canManage
-            ? t("mtm__status_hint_clear")
-            : null}
-      </p>
+      {saving ? (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t("mtm__saving")}
+        </p>
+      ) : updatingStatus && update.isSuccess ? (
+        <Notice tone="ok">{t("mtm__survey_visit_saved")}</Notice>
+      ) : status === "not_visited" ? (
+        <p className="text-sm text-muted-foreground">
+          {t("mtm__status_hint_none")}
+        </p>
+      ) : null}
+      {canManage && status !== "not_visited" && (
+        <Button
+          variant="ghost"
+          className="self-start"
+          disabled={busy}
+          onClick={() => setStatus(null)}
+        >
+          {t("mtm__survey_reset_visit")}
+        </Button>
+      )}
       {otherTags(household.tags).length > 0 && (
         <div className="flex flex-wrap gap-1.5">
           {otherTags(household.tags).map((tag) => (
@@ -90,28 +186,26 @@ function StatusCard({
           ))}
         </div>
       )}
-      {update.error && <ErrorNotice error={update.error} />}
+      {updatingStatus && update.error && <ErrorNotice error={update.error} />}
     </Card>
   );
 }
 
-function AddressCard({
-  areaId,
-  household,
-  canManage,
-}: {
-  areaId: string;
-  household: Household;
-  canManage: boolean;
-}) {
+function AddressCard({ household, canManage, update, busy }: SurveyCardProps) {
   const { t } = useTranslation();
-  const update = useUpdateHousehold(areaId, household.id);
   const [draft, setDraft] = useState<string | null>(null);
   const isEditing = draft !== null;
   const isEmpty = isEditing && !draft.trim();
+  const updatingAddress = update.variables?.address !== undefined;
+  const saving = updatingAddress && update.isPending;
+  const addressInput = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (isEditing) addressInput.current?.focus();
+  }, [isEditing]);
 
-  const save = () => {
-    if (draft === null || isEmpty) return;
+  const save = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (draft === null || isEmpty || busy) return;
     update.mutate(
       { address: draft.trim() },
       { onSuccess: () => setDraft(null) },
@@ -119,15 +213,16 @@ function AddressCard({
   };
 
   return (
-    <Card className="flex flex-col gap-3">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-base font-medium text-foreground">
+    <Card className="flex flex-col gap-2" aria-busy={saving}>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+          <House className="size-4 shrink-0 text-primary" aria-hidden="true" />
           {t("mtm__address")}
         </h2>
         {canManage && !isEditing && (
           <Button
-            variant="ghost"
-            size="sm"
+            variant="outline"
+            disabled={busy}
             onClick={() => {
               update.reset();
               setDraft(household.address);
@@ -139,72 +234,99 @@ function AddressCard({
         )}
       </div>
       {isEditing ? (
-        <>
+        <form onSubmit={save} className="flex flex-col gap-3" noValidate>
           <Field
             id="mtm-address"
             label={t("mtm__address")}
             error={isEmpty ? t("mtm__address_required") : null}
           >
             <textarea
+              ref={addressInput}
               id="mtm-address"
-              className={textareaClass}
+              className={`${textareaClass} text-base`}
               value={draft}
+              disabled={saving}
               aria-invalid={isEmpty}
+              aria-describedby={isEmpty ? "mtm-address-error" : undefined}
               onChange={(event) => setDraft(event.target.value)}
             />
           </Field>
           <div className="flex gap-2">
-            <Button
-              className="flex-1"
-              disabled={isEmpty || update.isPending}
-              onClick={save}
-            >
-              {update.isPending ? t("mtm__saving") : t("mtm__save")}
+            <Button className="flex-1" disabled={isEmpty || busy} type="submit">
+              {saving ? t("mtm__saving") : t("mtm__save")}
             </Button>
             <Button
               variant="outline"
               className="flex-1"
-              disabled={update.isPending}
+              disabled={saving}
               onClick={() => setDraft(null)}
             >
               {t("mtm__cancel")}
             </Button>
           </div>
-          {update.error && <ErrorNotice error={update.error} />}
-        </>
+          {updatingAddress && update.error && (
+            <ErrorNotice error={update.error} />
+          )}
+        </form>
       ) : (
-        <p className="text-sm break-words text-muted-foreground">
-          {household.address}
-        </p>
+        <>
+          <p className="text-lg leading-7 font-semibold break-words whitespace-pre-line text-foreground">
+            {household.address}
+          </p>
+          {updatingAddress && update.isSuccess && (
+            <Notice tone="ok">{t("mtm__survey_address_saved")}</Notice>
+          )}
+        </>
       )}
     </Card>
   );
 }
 
 function LocationCard({
-  areaId,
   household,
   canManage,
-}: {
-  areaId: string;
-  household: Household;
-  canManage: boolean;
-}) {
+  update,
+  busy,
+  location,
+}: SurveyCardProps & { location: ReturnType<typeof useLocationReader> }) {
   const { t } = useTranslation();
-  const update = useUpdateHousehold(areaId, household.id);
-  const location = useLocationReader();
   const point = formatPoint(household.latitude, household.longitude);
-  const isBusy = location.isReading || update.isPending;
+  const changes = update.variables;
+  const updatingLocation = changes?.latitude !== undefined;
+  const saving = updatingLocation && update.isPending;
+  const mounted = useRef(true);
+  const reading = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const capture = async () => {
+    if (busy || reading.current) return;
+    reading.current = true;
     update.reset();
-    const next = await location.read();
-    if (next) update.mutate(next);
+    try {
+      const next = await location.read();
+      if (next && mounted.current) update.mutate(next);
+    } finally {
+      reading.current = false;
+    }
   };
 
   return (
-    <Card className="flex flex-col gap-3">
-      <h2 className="text-base font-medium text-foreground">
+    <Card
+      id="mtm-survey-location"
+      tabIndex={-1}
+      aria-labelledby="mtm-location-heading"
+      aria-busy={location.isReading || saving}
+      className="flex scroll-mt-12 flex-col gap-3 focus-visible:outline-2 focus-visible:outline-ring"
+    >
+      <h2
+        id="mtm-location-heading"
+        className="text-base font-semibold text-foreground"
+      >
         {t("mtm__location")}
       </h2>
       {point ? (
@@ -217,7 +339,7 @@ function LocationCard({
             href={mapsLink(household.latitude!, household.longitude!)}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex min-h-9 items-center gap-1 text-sm font-medium text-primary underline underline-offset-4"
+            className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary underline underline-offset-4"
           >
             {t("mtm__open_map")}
             <ExternalLink className="size-3.5" aria-hidden="true" />
@@ -227,17 +349,17 @@ function LocationCard({
         <p className="text-sm text-soft-foreground">{t("mtm__no_location")}</p>
       )}
       {canManage && (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
             className="flex-1"
-            disabled={isBusy}
+            disabled={busy}
             onClick={capture}
           >
             <MapPin aria-hidden="true" />
             {location.isReading
               ? t("mtm__location_reading")
-              : update.isPending
+              : saving && changes?.latitude !== null
                 ? t("mtm__saving")
                 : point
                   ? t("mtm__location_update")
@@ -246,10 +368,12 @@ function LocationCard({
           {point && (
             <Button
               variant="ghost"
-              disabled={isBusy}
+              disabled={busy}
               onClick={() => update.mutate({ latitude: null, longitude: null })}
             >
-              {t("mtm__location_clear")}
+              {saving && changes?.latitude === null
+                ? t("mtm__saving")
+                : t("mtm__survey_remove_location")}
             </Button>
           )}
         </div>
@@ -257,10 +381,21 @@ function LocationCard({
       {location.failure && (
         <Notice tone="warn">{t(`mtm__location_${location.failure}`)}</Notice>
       )}
-      {update.isSuccess && !location.failure && !isBusy && (
-        <Notice tone="ok">{t("mtm__saved")}</Notice>
+      {updatingLocation && update.isSuccess && (
+        <Notice tone="ok">
+          {t(
+            changes.latitude === null
+              ? "mtm__survey_location_removed"
+              : "mtm__location_saved_short",
+          )}
+        </Notice>
       )}
-      {update.error && <ErrorNotice error={update.error} />}
+      {updatingLocation && update.error && (
+        <ErrorNotice
+          error={update.error}
+          onRetry={busy ? undefined : () => update.mutate(changes)}
+        />
+      )}
     </Card>
   );
 }
@@ -270,11 +405,13 @@ function MemberRow({
   canManage,
   onRemove,
   isRemoving,
+  removalPending,
 }: {
   member: HouseholdMember;
   canManage: boolean;
   onRemove: () => void;
   isRemoving: boolean;
+  removalPending: boolean;
 }) {
   const { t } = useTranslation();
   const [confirming, setConfirming] = useState(false);
@@ -297,7 +434,7 @@ function MemberRow({
           <UserRound className="size-4" />
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-sm font-medium text-foreground">
+          <span className="break-words text-sm font-medium text-foreground">
             {member.name}
           </span>
           <span className="text-xs text-soft-foreground">{details}</span>
@@ -306,6 +443,7 @@ function MemberRow({
           <Button
             variant="ghost"
             size="icon"
+            disabled={removalPending}
             aria-label={t("mtm__remove_person", { name: member.name })}
             onClick={() => setConfirming(true)}
           >
@@ -313,7 +451,7 @@ function MemberRow({
           </Button>
         )}
       </div>
-      {confirming && (
+      {canManage && confirming && (
         <div className="flex flex-col gap-2 rounded-lg border border-warn-edge bg-warn-surface p-3">
           <p className="text-sm text-warn-text">
             {t("mtm__remove_confirm", { name: member.name })}
@@ -321,15 +459,13 @@ function MemberRow({
           <div className="flex gap-2">
             <Button
               variant="danger"
-              size="sm"
-              disabled={isRemoving}
+              disabled={removalPending}
               onClick={onRemove}
             >
               {isRemoving ? t("mtm__removing") : t("mtm__remove")}
             </Button>
             <Button
               variant="outline"
-              size="sm"
               disabled={isRemoving}
               onClick={() => setConfirming(false)}
             >
@@ -344,26 +480,86 @@ function MemberRow({
 
 function PeopleCard({
   areaId,
-  householdId,
+  household,
   canManage,
+  canLookupAadhaar,
+  members,
+  importHousehold,
+  busy,
 }: {
   areaId: string;
-  householdId: string;
+  household: Household;
   canManage: boolean;
+  canLookupAadhaar: boolean;
+  members: ReturnType<typeof useMembers>;
+  importHousehold: ReturnType<typeof useImportAadhaarHousehold>;
+  busy: boolean;
 }) {
   const { t } = useTranslation();
-  const members = useMembers(areaId, householdId);
-  const remove = useRemoveMember(areaId, householdId);
+  const remove = useRemoveMember(areaId, household.id);
+  const [showAadhaar, setShowAadhaar] = useState(false);
   const list = members.data?.results ?? [];
+  const membershipBusy = remove.isPending || importHousehold.isPending;
 
   return (
-    <Card className="flex flex-col gap-3">
+    <Card
+      id="mtm-survey-people"
+      tabIndex={-1}
+      aria-labelledby="mtm-people-heading"
+      className="flex scroll-mt-12 flex-col gap-3 focus-visible:outline-2 focus-visible:outline-ring"
+    >
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-base font-medium text-foreground">
+        <h2
+          id="mtm-people-heading"
+          className="text-base font-semibold text-foreground"
+        >
           {t("mtm__people")}
         </h2>
         {members.data && <Badge>{members.data.count}</Badge>}
       </div>
+      {canManage && (
+        <div className="grid gap-2 sm:flex sm:flex-wrap">
+          <AppLink
+            to={paths.addPerson(areaId, household.id)}
+            className={buttonClass("primary", "md", "aria-disabled:opacity-50")}
+            aria-disabled={membershipBusy}
+            onClick={(event) => {
+              if (membershipBusy) event.preventDefault();
+            }}
+          >
+            <Plus aria-hidden="true" />
+            {t("mtm__add_person")}
+          </AppLink>
+          {canLookupAadhaar && (
+            <Button
+              variant="outline"
+              aria-expanded={showAadhaar}
+              aria-controls="mtm-survey-aadhaar"
+              disabled={membershipBusy}
+              onClick={() => setShowAadhaar((open) => !open)}
+            >
+              <ScanLine aria-hidden="true" />
+              {t(
+                showAadhaar
+                  ? "mtm__survey_aadhaar_close"
+                  : "mtm__survey_aadhaar_open",
+              )}
+            </Button>
+          )}
+        </div>
+      )}
+      {canLookupAadhaar && (
+        <div id="mtm-survey-aadhaar" hidden={!showAadhaar}>
+          {showAadhaar && (
+            <AadhaarImportCard
+              areaId={areaId}
+              household={household}
+              importHousehold={importHousehold}
+              busy={busy || membershipBusy}
+            />
+          )}
+        </div>
+      )}
       {members.isLoading && <Spinner label={t("mtm__loading")} />}
       {members.error && (
         <ErrorNotice error={members.error} onRetry={() => members.refetch()} />
@@ -379,21 +575,13 @@ function PeopleCard({
               member={member}
               canManage={canManage}
               isRemoving={remove.isPending && remove.variables === member.id}
+              removalPending={membershipBusy}
               onRemove={() => remove.mutate(member.id)}
             />
           ))}
         </ul>
       )}
       {remove.error && <ErrorNotice error={remove.error} />}
-      {canManage && (
-        <AppLink
-          to={paths.addPerson(areaId, householdId)}
-          className={buttonClass("outline", "md", "border-dashed")}
-        >
-          <Plus aria-hidden="true" />
-          {t("mtm__add_person")}
-        </AppLink>
-      )}
     </Card>
   );
 }
@@ -401,19 +589,22 @@ function PeopleCard({
 function AadhaarImportCard({
   areaId,
   household,
+  importHousehold,
+  busy,
 }: {
   areaId: string;
   household: Household;
+  importHousehold: ReturnType<typeof useImportAadhaarHousehold>;
+  busy: boolean;
 }) {
   const { t } = useTranslation();
   const lookup = useAadhaarLookup(areaId, household.id);
-  const importHousehold = useImportAadhaarHousehold(areaId);
   const [replaceAddress, setReplaceAddress] = useState(false);
   const [saved, setSaved] = useState(false);
   const { preview } = lookup;
 
   const save = () => {
-    if (!preview || importHousehold.isPending) return;
+    if (!preview || busy) return;
     const confirmation = lookup.buildConfirmation();
     if (!confirmation) return;
     importHousehold.mutate(
@@ -436,7 +627,7 @@ function AadhaarImportCard({
     <>
       <AadhaarHouseholdLookup
         lookup={lookup}
-        disabled={importHousehold.isPending}
+        disabled={busy}
         showAddress
         onClear={() => {
           lookup.clear();
@@ -453,7 +644,7 @@ function AadhaarImportCard({
                   className="size-4"
                   type="checkbox"
                   checked={replaceAddress}
-                  disabled={importHousehold.isPending}
+                  disabled={busy}
                   onChange={(event) => setReplaceAddress(event.target.checked)}
                 />
                 {t("mtm__aadhaar_replace_address")}
@@ -462,7 +653,7 @@ function AadhaarImportCard({
             {importHousehold.error && (
               <AadhaarImportError error={importHousehold.error} />
             )}
-            <Button disabled={importHousehold.isPending} onClick={save}>
+            <Button disabled={busy} onClick={save}>
               {importHousehold.isPending
                 ? t("mtm__saving")
                 : t("mtm__aadhaar_import")}
@@ -473,6 +664,44 @@ function AadhaarImportCard({
       {saved && !lookup.isPending && !lookup.error && !preview && (
         <Notice tone="ok">{t("mtm__aadhaar_imported")}</Notice>
       )}
+    </>
+  );
+}
+
+function HouseholdSurvey({
+  areaId,
+  household,
+  canManage,
+  canLookupAadhaar,
+}: {
+  areaId: string;
+  household: Household;
+  canManage: boolean;
+  canLookupAadhaar: boolean;
+}) {
+  const members = useMembers(areaId, household.id);
+  const update = useUpdateHousehold(areaId, household.id);
+  const location = useLocationReader();
+  const importHousehold = useImportAadhaarHousehold(areaId);
+  const busy =
+    update.isPending || location.isReading || importHousehold.isPending;
+  const cardProps = { household, canManage, update, busy };
+
+  return (
+    <>
+      <AddressCard {...cardProps} />
+      <SurveyChecklist household={household} members={members} />
+      <StatusCard {...cardProps} />
+      <LocationCard {...cardProps} location={location} />
+      <PeopleCard
+        areaId={areaId}
+        household={household}
+        canManage={canManage}
+        canLookupAadhaar={canLookupAadhaar}
+        members={members}
+        importHousehold={importHousehold}
+        busy={busy}
+      />
     </>
   );
 }
@@ -510,29 +739,13 @@ export default function HouseholdPage({
       {household.data && (
         <>
           {area.data && !canManage && <Notice>{t("mtm__view_only")}</Notice>}
-          <StatusCard
+          <HouseholdSurvey
+            key={household.data.id}
             areaId={areaId}
             household={household.data}
             canManage={canManage}
+            canLookupAadhaar={canLookupAadhaar}
           />
-          <AddressCard
-            areaId={areaId}
-            household={household.data}
-            canManage={canManage}
-          />
-          <LocationCard
-            areaId={areaId}
-            household={household.data}
-            canManage={canManage}
-          />
-          <PeopleCard
-            areaId={areaId}
-            householdId={householdId}
-            canManage={canManage}
-          />
-          {canLookupAadhaar && (
-            <AadhaarImportCard areaId={areaId} household={household.data} />
-          )}
         </>
       )}
     </Screen>

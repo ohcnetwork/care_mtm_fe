@@ -137,3 +137,30 @@ describe("household stats requests", () => {
     );
   });
 });
+
+describe("household survey searches", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("submits the address and visit status with the page offset", async () => {
+    const fetch = vi.fn().mockImplementation(() => new Response("{}"));
+    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("window", { CARE_API_URL: "https://care.example" });
+    vi.stubGlobal("localStorage", { getItem: () => "staff-token" });
+
+    await API.households("area", {
+      limit: 20,
+      offset: 20,
+      address: "12A & Main",
+      visit_status: "not_visited",
+    });
+
+    const url = new URL(fetch.mock.calls[0][0]);
+    expect(url.pathname).toBe("/api/care_tn/organizations/area/households/");
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      limit: "20",
+      offset: "20",
+      address: "12A & Main",
+      visit_status: "not_visited",
+    });
+  });
+});

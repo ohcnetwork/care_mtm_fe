@@ -192,12 +192,19 @@ async def main():
         check("moving between pages does not reload", f"/mtm/areas/{street['id']}" in page.url)
         rows = "ul a[href*='/households/']"
         filters = page.get_by_role("group", name="Show households")
-        await filters.get_by_role("button", name=VERIFIED).click()
+        await filters.get_by_role("button", name="Verified", exact=True).click()
         await page.wait_for_function(
             f"document.querySelectorAll(\"{rows}\").length === {min(street_verified, 20)}"
         )
         check("status filter shows only verified households", True)
         await filters.get_by_role("button", name="All").click()
+        search = page.get_by_role("searchbox", name="Search by address")
+        await search.fill("Placeholder with no household match")
+        await search.press("Enter")
+        await page.get_by_text("No households match this address.").wait_for()
+        await page.get_by_role("button", name="Clear address search").click()
+        await page.wait_for_selector(rows)
+        check("address search can be cleared", await search.input_value() == "")
         await shot(page, "street")
 
         await page.get_by_role("link", name="Add new household").click()
@@ -215,7 +222,7 @@ async def main():
 
         status = page.get_by_role("group", name="Visit status")
         await status.get_by_role("button", name=VERIFIED).click()
-        await page.wait_for_selector("text=Press the selected option again to clear it.")
+        await page.get_by_text("Visit status saved", exact=True).wait_for()
         check(
             "marking the address verified saves",
             await status.get_by_role("button", name=VERIFIED).get_attribute("aria-pressed") == "true",
@@ -256,7 +263,10 @@ async def main():
         await page.fill("#mtm-age", "41")
         await page.fill("#mtm-phone", "90000 00150")
         await shot(page, "new-person")
-        await page.get_by_role("button", name="Register and add").click()
+        await page.get_by_role("button", name="Save and add another").click()
+        await page.get_by_text(f"{person} added to this household.").wait_for()
+        check("adding another person clears the form", await page.input_value("#mtm-name") == "")
+        await page.get_by_role("button", name="Done adding people").click()
         await page.wait_for_selector("text=Visit status")
         await page.wait_for_selector(f"text={person}")
         check("a new person is registered and linked", "Male · 41 years" in await body(page))

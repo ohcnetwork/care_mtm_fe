@@ -15,16 +15,18 @@ A field worker (WHV, VHN or MLHP) doing the yearly denominator survey can:
 
 1. Open **MTM survey** and see household totals and visit statuses across each
    assigned area and all its descendants.
-2. Open a habitation, then a street, and see its households. Filter by status.
-3. Open a household and mark it **Address verified** or **Visited, not verified**.
-4. Save the household's location from the phone's GPS.
-5. List the people who live there: link someone already in Care, or register a
-   new person and link them.
-6. Add a household that is not on the list.
-7. Look up a household by any member's Aadhaar number, review its PDS address
+2. Open a habitation or street, search by address, and filter to households
+   still to visit. Return to the same search and filter after a visit.
+3. Open a household and use the survey checklist to find its address, mark the
+   visit status, save the phone's GPS location, and record the people who live there.
+4. Link a person already registered in Care or register them from the household.
+   Use **Save and add another** to record multiple people on the same visit.
+5. Add a missing household by entering its address or, with lookup access,
+   finding it by Aadhaar.
+6. Look up a household by any member's Aadhaar number, review its PDS address
    and family members, then save a new household or import the members into an
    existing one.
-8. Open a village, Gram Panchayat or habitation to import household addresses
+7. Open a village, Gram Panchayat or habitation to import household addresses
    returned by NHM for a ration shop code. Preview the counts and confirm to
    save the households under the selected area.
 

@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useArea } from "@/hooks/queries";
 
 import { AreaView } from "./AreaView";
+import { ConnectionNotice } from "./ConnectionNotice";
 import { ErrorNotice } from "./ErrorNotice";
 import Page from "./Page";
 import { Spinner } from "./ui/basics";
@@ -17,6 +18,7 @@ export default function OrganizationTab({ contextId }: { contextId: string }) {
   return (
     <Page>
       <div className="flex w-full max-w-2xl flex-col gap-4 py-2">
+        <ConnectionNotice />
         {area.isLoading && <Spinner label={t("mtm__loading")} />}
         {area.error && (
           <ErrorNotice error={area.error} onRetry={() => area.refetch()} />

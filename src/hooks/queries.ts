@@ -19,6 +19,7 @@ import type {
   HouseholdStats,
   HouseholdWrite,
   PersonCreate,
+  VisitStatus,
 } from "@/types";
 import { API, ApiError, isForbidden } from "@/utils/api";
 
@@ -93,15 +94,23 @@ export function useAreaStats(
   return stats;
 }
 
-export function useHouseholds(areaId: string, tag: string | undefined) {
+export function useHouseholds(
+  areaId: string,
+  filters: { address?: string; visit_status?: VisitStatus },
+) {
+  const username = useCurrentUser()?.username;
   return useInfiniteQuery({
-    queryKey: key("households", areaId, tag ?? "all"),
-    queryFn: ({ pageParam }) =>
-      API.households(areaId, { limit: PAGE_SIZE, offset: pageParam, tag }),
+    queryKey: key("households", areaId, username, filters),
+    queryFn: ({ pageParam, signal }) =>
+      API.households(
+        areaId,
+        { limit: PAGE_SIZE, offset: pageParam, ...filters },
+        signal,
+      ),
     initialPageParam: 0,
     getNextPageParam: (lastPage, pages) => {
       const loaded = pages.reduce((sum, page) => sum + page.results.length, 0);
-      return loaded < lastPage.count ? loaded : undefined;
+      if (lastPage.results.length > 0 && loaded < lastPage.count) return loaded;
     },
     retry,
   });
@@ -151,6 +160,8 @@ export function useCreateHousehold(areaId: string) {
   const refresh = useRefreshArea(areaId);
   return useMutation({
     mutationFn: (body: HouseholdWrite) => API.createHousehold(areaId, body),
+    networkMode: "always",
+    retry: false,
     onSuccess: () => refresh(true),
   });
 }
@@ -195,6 +206,8 @@ export function useUpdateHousehold(areaId: string, householdId: string) {
   return useMutation({
     mutationFn: (body: HouseholdWrite) =>
       API.updateHousehold(areaId, householdId, body),
+    networkMode: "always",
+    retry: false,
     onSuccess: (household, changes) => {
       client.setQueryData(key("household", areaId, householdId), household);
       return refresh(changes.tags !== undefined);
@@ -207,6 +220,8 @@ export function useAddMember(areaId: string, householdId: string) {
   return useMutation({
     mutationFn: (personId: string) =>
       API.addMember(areaId, householdId, personId),
+    networkMode: "always",
+    retry: false,
     onSuccess: () =>
       client.invalidateQueries({
         queryKey: key("members", areaId, householdId),
@@ -219,6 +234,8 @@ export function useRemoveMember(areaId: string, householdId: string) {
   return useMutation({
     mutationFn: (personId: string) =>
       API.removeMember(areaId, householdId, personId),
+    networkMode: "always",
+    retry: false,
     onSuccess: () =>
       client.invalidateQueries({
         queryKey: key("members", areaId, householdId),
@@ -241,6 +258,8 @@ export class LinkFailedError extends Error {
 export function useCreateMember(areaId: string, householdId: string) {
   const client = useQueryClient();
   return useMutation({
+    networkMode: "always",
+    retry: false,
     mutationFn: async (body: PersonCreate) => {
       const person = await API.createPerson(body);
       try {

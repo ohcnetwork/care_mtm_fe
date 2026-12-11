@@ -11,6 +11,7 @@ import type {
   Person,
   PersonCreate,
   RationShopImportResult,
+  VisitStatus,
 } from "@/types";
 
 const STAFF_TOKEN_KEY = "care_access_token";
@@ -165,13 +166,21 @@ export const API = {
 
   households: (
     areaId: string,
-    query: { limit: number; offset?: number; tag?: string },
+    query: {
+      limit: number;
+      offset?: number;
+      tag?: string;
+      address?: string;
+      visit_status?: VisitStatus;
+    },
+    signal?: AbortSignal,
   ) =>
     request<Paginated<Household>>(
       `${households(areaId)}/`,
       "GET",
       undefined,
       query,
+      { signal },
     ),
 
   householdStats: (organizationIds: string[], signal?: AbortSignal) =>

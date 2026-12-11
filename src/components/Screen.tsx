@@ -2,6 +2,7 @@ import { ArrowLeft } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { AppLink } from "./AppLink";
+import { ConnectionNotice } from "./ConnectionNotice";
 import Page from "./Page";
 
 /** The frame every MTM page shares: a back link, a title and one column. */
@@ -36,6 +37,7 @@ export function Screen({
             <p className="text-sm text-muted-foreground">{subtitle}</p>
           )}
         </header>
+        <ConnectionNotice />
         {children}
       </div>
     </Page>

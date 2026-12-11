@@ -15,7 +15,7 @@ const VARIANTS = {
 const SIZES = {
   // 44px: the smallest comfortable touch target for field use.
   md: "min-h-11 px-4 text-sm",
-  sm: "min-h-9 px-3 text-sm",
+  sm: "min-h-11 px-3 text-sm sm:min-h-9",
   icon: "size-11",
 } as const;
 

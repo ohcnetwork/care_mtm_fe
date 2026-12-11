@@ -63,7 +63,14 @@ const manifest: Manifest = {
     "/mtm/areas/:areaId/households/:householdId/add-person": ({
       areaId,
       householdId,
-    }) => page(<AddPersonPage areaId={areaId} householdId={householdId} />),
+    }) =>
+      page(
+        <AddPersonPage
+          key={`${areaId}/${householdId}`}
+          areaId={areaId}
+          householdId={householdId}
+        />,
+      ),
     // The facility sidebar link below resolves to this path.
     "/facility/:facilityId/mtm": () => page(<Home />),
   },

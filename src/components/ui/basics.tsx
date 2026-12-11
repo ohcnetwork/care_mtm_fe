@@ -110,7 +110,7 @@ export function ProgressBar({
 }
 
 const FIELD_CLASS =
-  "w-full rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-xs placeholder:text-placeholder-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:opacity-50 aria-invalid:border-destructive";
+  "box-border w-full rounded-md border border-input bg-background px-3 text-base text-foreground shadow-xs placeholder:text-placeholder-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:opacity-50 aria-invalid:border-destructive sm:text-sm";
 
 export const inputClass = cn(FIELD_CLASS, "min-h-11");
 export const textareaClass = cn(FIELD_CLASS, "min-h-24 py-2.5");
