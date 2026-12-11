@@ -22,8 +22,11 @@ export const STATUS_TAGS = {
   not_verified: "Visited, not verified",
 } as const;
 
-/** Most child areas listed and counted on one screen. */
+/** Most child areas rendered on one screen. Stats include all descendants. */
 export const MAX_CHILD_AREAS = 100;
+
+/** Maximum organization IDs accepted by the household stats endpoint. */
+export const HOUSEHOLD_STATS_BATCH_SIZE = 200;
 
 export const PAGE_SIZE = 20;
 

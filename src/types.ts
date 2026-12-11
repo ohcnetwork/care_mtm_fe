@@ -46,6 +46,14 @@ export interface HouseholdWrite {
   longitude?: string | null;
 }
 
+export interface HouseholdStats {
+  organization: string;
+  total: number;
+  verified: number;
+  not_verified: number;
+  not_visited: number;
+}
+
 export interface RationShopImportResult {
   fetched: number;
   created: number;

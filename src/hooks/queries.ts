@@ -1,4 +1,5 @@
 import {
+  type QueryFunctionContext,
   useInfiniteQuery,
   useMutation,
   useQueries,
@@ -6,13 +7,20 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 
-import { MAX_CHILD_AREAS, PAGE_SIZE, PLUGIN_SLUG, STATUS_TAGS } from "@/config";
+import {
+  HOUSEHOLD_STATS_BATCH_SIZE,
+  MAX_CHILD_AREAS,
+  PAGE_SIZE,
+  PLUGIN_SLUG,
+} from "@/config";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
 import type {
   AadhaarHouseholdImport,
+  HouseholdStats,
   HouseholdWrite,
   PersonCreate,
 } from "@/types";
-import { API, ApiError } from "@/utils/api";
+import { API, ApiError, isForbidden } from "@/utils/api";
 
 /** Every key starts with the plugin slug: the query cache is the host's. */
 const key = (...parts: unknown[]) => [PLUGIN_SLUG, ...parts];
@@ -39,48 +47,50 @@ export function useChildAreas(areaId: string, enabled = true) {
   });
 }
 
-export interface AreaCount {
-  total: number | null;
-  verified: number | null;
-  /** True when this user has no household access in the area. */
-  denied: boolean;
-  isLoading: boolean;
-}
+export type AreaStatsState =
+  | { state: "ready"; counts: HouseholdStats }
+  | { state: "loading" | "denied" | "failed" };
 
-/**
- * Household counts for several areas at once. care_tn has no count endpoint,
- * so this asks each area for one row and reads `count`: two small requests
- * per area.
- */
-export function useAreaCounts(areaIds: string[]): Record<string, AreaCount> {
+/** Requests the full subtree totals in one batch for a typical survey screen. */
+export function useAreaStats(
+  areaIds: string[],
+  enabled = true,
+): Record<string, AreaStatsState> {
+  const username = useCurrentUser()?.username;
+  const ids = Array.from(new Set(areaIds)).sort();
+  const batches: string[][] = [];
+  for (let offset = 0; offset < ids.length; offset += HOUSEHOLD_STATS_BATCH_SIZE) {
+    batches.push(ids.slice(offset, offset + HOUSEHOLD_STATS_BATCH_SIZE));
+  }
   const results = useQueries({
-    queries: areaIds.flatMap((areaId) => [
-      {
-        queryKey: key("count", areaId, "all"),
-        queryFn: () => API.households(areaId, { limit: 1 }),
-        retry,
-      },
-      {
-        queryKey: key("count", areaId, "verified"),
-        queryFn: () =>
-          API.households(areaId, { limit: 1, tag: STATUS_TAGS.verified }),
-        retry,
-      },
-    ]),
+    queries: batches.map((batch) => ({
+      queryKey: key("household-stats", username, batch),
+      queryFn: ({ signal }: QueryFunctionContext) =>
+        API.householdStats(batch, signal),
+      enabled,
+      staleTime: 30_000,
+      retry,
+    })),
   });
 
-  const counts: Record<string, AreaCount> = {};
-  areaIds.forEach((areaId, index) => {
-    const all = results[index * 2];
-    const verified = results[index * 2 + 1];
-    counts[areaId] = {
-      total: all?.data?.count ?? null,
-      verified: verified?.data?.count ?? null,
-      denied: all?.error instanceof ApiError && all.error.status === 403,
-      isLoading: !!all?.isLoading || !!verified?.isLoading,
-    };
+  const stats: Record<string, AreaStatsState> = {};
+  batches.forEach((batch, index) => {
+    const result = results[index];
+    const byId = new Map(
+      result.data?.results.map((counts) => [counts.organization, counts]),
+    );
+    for (const areaId of batch) {
+      const counts = byId.get(areaId);
+      if (counts) {
+        stats[areaId] = { state: "ready", counts };
+      } else if (result.data || isForbidden(result.error)) {
+        stats[areaId] = { state: "denied" };
+      } else {
+        stats[areaId] = { state: result.isError ? "failed" : "loading" };
+      }
+    }
   });
-  return counts;
+  return stats;
 }
 
 export function useHouseholds(areaId: string, tag: string | undefined) {
@@ -125,13 +135,15 @@ export function useFindPeople(
   });
 }
 
-/** Lists and counts for an area change whenever one of its households does. */
+/** A local edit can affect stats for any ancestor shown in a cached batch. */
 function useRefreshArea(areaId: string) {
   const client = useQueryClient();
-  return () =>
+  return (refreshStats: boolean) =>
     Promise.all([
       client.invalidateQueries({ queryKey: key("households", areaId) }),
-      client.invalidateQueries({ queryKey: key("count", areaId) }),
+      ...(refreshStats
+        ? [client.invalidateQueries({ queryKey: key("household-stats") })]
+        : []),
     ]);
 }
 
@@ -139,7 +151,7 @@ export function useCreateHousehold(areaId: string) {
   const refresh = useRefreshArea(areaId);
   return useMutation({
     mutationFn: (body: HouseholdWrite) => API.createHousehold(areaId, body),
-    onSuccess: refresh,
+    onSuccess: () => refresh(true),
   });
 }
 
@@ -151,7 +163,7 @@ export function useImportRationShop(areaId: string, dryRun: boolean) {
     networkMode: "always",
     retry: false,
     onSuccess: (result) => {
-      if (!result.dry_run) return refresh();
+      if (!result.dry_run) return refresh(true);
     },
   });
 }
@@ -168,7 +180,7 @@ export function useImportAadhaarHousehold(areaId: string) {
     onSuccess: (household) => {
       client.setQueryData(key("household", areaId, household.id), household);
       return Promise.all([
-        refresh(),
+        refresh(true),
         client.invalidateQueries({
           queryKey: key("members", areaId, household.id),
         }),
@@ -183,9 +195,9 @@ export function useUpdateHousehold(areaId: string, householdId: string) {
   return useMutation({
     mutationFn: (body: HouseholdWrite) =>
       API.updateHousehold(areaId, householdId, body),
-    onSuccess: (household) => {
+    onSuccess: (household, changes) => {
       client.setQueryData(key("household", areaId, householdId), household);
-      return refresh();
+      return refresh(changes.tags !== undefined);
     },
   });
 }

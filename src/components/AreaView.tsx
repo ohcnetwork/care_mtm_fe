@@ -3,7 +3,12 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { MAX_CHILD_AREAS, STATUS_TAGS } from "@/config";
-import { useAreaCounts, useChildAreas, useHouseholds } from "@/hooks/queries";
+import {
+  type AreaStatsState,
+  useAreaStats,
+  useChildAreas,
+  useHouseholds,
+} from "@/hooks/queries";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { areaKind, householdAccess } from "@/lib/area";
 import { paths } from "@/lib/paths";
@@ -26,16 +31,22 @@ const VILLAGE_LEVELS = new Set(["village", "grama_panchayat", "habitation"]);
 const ROW_LINK =
   "flex min-h-14 items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-xs hover:bg-soft-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
-function ChildAreas({ area }: { area: Area }) {
+function ChildAreas({
+  area,
+  childAreas,
+  stats,
+}: {
+  area: Area;
+  childAreas: ReturnType<typeof useChildAreas>;
+  stats: Record<string, AreaStatsState>;
+}) {
   const { t } = useTranslation();
-  const children = useChildAreas(area.id);
-  const list = children.data?.results ?? [];
-  const counts = useAreaCounts(list.map((child) => child.id));
+  const list = childAreas.data?.results ?? [];
 
-  if (children.isLoading) return <Spinner label={t("mtm__loading")} />;
-  if (children.error) {
+  if (childAreas.isLoading) return <Spinner label={t("mtm__loading")} />;
+  if (childAreas.error) {
     return (
-      <ErrorNotice error={children.error} onRetry={() => children.refetch()} />
+      <ErrorNotice error={childAreas.error} onRetry={() => childAreas.refetch()} />
     );
   }
   if (!list.length) return null;
@@ -52,15 +63,15 @@ function ChildAreas({ area }: { area: Area }) {
         {list.map((child) => (
           <li key={child.id}>
             <AppLink to={paths.area(child.id)} className={ROW_LINK}>
-              <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <span className="flex items-center gap-2">
                   <span className="truncate font-medium text-foreground">
                     {child.name}
                   </span>
                   {areaKind(child) && <Badge>{areaKind(child)}</Badge>}
                 </span>
-                <AreaCounts count={counts[child.id]} />
-              </span>
+                <AreaCounts stats={stats[child.id]} />
+              </div>
               <ChevronRight
                 className="size-4 shrink-0 text-soft-foreground"
                 aria-hidden="true"
@@ -69,7 +80,7 @@ function ChildAreas({ area }: { area: Area }) {
           </li>
         ))}
       </ul>
-      {(children.data?.count ?? 0) > MAX_CHILD_AREAS && (
+      {(childAreas.data?.count ?? 0) > MAX_CHILD_AREAS && (
         <Notice>{t("mtm__areas_capped", { count: MAX_CHILD_AREAS })}</Notice>
       )}
     </section>
@@ -136,7 +147,9 @@ function Households({ area, canManage }: { area: Area; canManage: boolean }) {
           id="mtm-households"
           className="text-base font-medium text-foreground"
         >
-          {t("mtm__households_in", { name: area.name })}
+          {t(area.has_children ? "mtm__households_direct" : "mtm__households_in", {
+            name: area.name,
+          })}
         </h2>
         {households.data && !isEmptyParent && <Badge>{total}</Badge>}
       </div>
@@ -223,10 +236,32 @@ export function AreaView({ area }: { area: Area }) {
   const { t } = useTranslation();
   const user = useCurrentUser();
   const { canView, canManage } = householdAccess(area, user);
+  const childAreas = useChildAreas(area.id, area.has_children);
+  const stats = useAreaStats(
+    [
+      ...(canView ? [area.id] : []),
+      ...(childAreas.data?.results.map((child) => child.id) ?? []),
+    ],
+    !area.has_children || !childAreas.isPending,
+  );
 
   return (
     <div className="flex flex-col gap-6">
-      {area.has_children && <ChildAreas area={area} />}
+      {canView && (
+        <Card className="flex flex-col gap-3">
+          <h2 className="text-base font-medium text-foreground">
+            {t(
+              area.has_children
+                ? "mtm__household_stats_rollup"
+                : "mtm__household_stats",
+            )}
+          </h2>
+          <AreaCounts stats={stats[area.id]} />
+        </Card>
+      )}
+      {area.has_children && (
+        <ChildAreas area={area} childAreas={childAreas} stats={stats} />
+      )}
       {canView ? (
         <Households area={area} canManage={canManage} />
       ) : (

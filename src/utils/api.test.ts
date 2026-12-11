@@ -102,3 +102,38 @@ describe("Aadhaar household requests", () => {
     );
   });
 });
+
+describe("household stats requests", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("sends a single batch for the requested organizations", async () => {
+    const results = [
+      {
+        organization: "parent",
+        total: 9,
+        verified: 4,
+        not_verified: 2,
+        not_visited: 3,
+      },
+    ];
+    const fetch = vi
+      .fn()
+      .mockImplementation(() => new Response(JSON.stringify({ results })));
+    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("window", { CARE_API_URL: "https://care.example" });
+    vi.stubGlobal("localStorage", { getItem: () => "staff-token" });
+
+    await expect(API.householdStats(["parent", "child"])).resolves.toEqual({
+      results,
+    });
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledWith(
+      "https://care.example/api/care_tn/households/stats/",
+      expect.objectContaining({
+        method: "POST",
+        body: JSON.stringify({ organization_ids: ["parent", "child"] }),
+      }),
+    );
+  });
+});

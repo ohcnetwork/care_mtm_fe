@@ -2,24 +2,16 @@ import { ChevronRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 
 import { AppLink } from "@/components/AppLink";
-import { AreaCounts, sumCounts } from "@/components/AreaCounts";
+import { AreaCounts } from "@/components/AreaCounts";
 import { Screen } from "@/components/Screen";
 import { Badge, Card, Notice } from "@/components/ui/basics";
-import { useAreaCounts, useChildAreas } from "@/hooks/queries";
+import { type AreaStatsState, useAreaStats } from "@/hooks/queries";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { areaKind, assignedAreas, parentNames } from "@/lib/area";
 import { paths } from "@/lib/paths";
 import type { Area } from "@/types";
 
-/** One assigned area: its own households plus those one level below. */
-function AssignedArea({ area }: { area: Area }) {
-  const children = useChildAreas(area.id, area.has_children);
-  const ids = [
-    area.id,
-    ...(children.data?.results ?? []).map((child) => child.id),
-  ];
-  const counts = useAreaCounts(ids);
-  const total = sumCounts(ids.map((id) => counts[id]));
+function AssignedArea({ area, stats }: { area: Area; stats?: AreaStatsState }) {
   const above = parentNames(area.parent).slice(0, 2).join(", ");
 
   return (
@@ -28,7 +20,7 @@ function AssignedArea({ area }: { area: Area }) {
         to={paths.area(area.id)}
         className="flex items-center gap-3 rounded-xl border border-border bg-card p-4 shadow-xs hover:bg-soft-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
-        <span className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="flex min-w-0 flex-1 flex-col gap-2">
           <span className="flex flex-wrap items-center gap-2">
             <span className="text-lg leading-7 font-medium text-foreground">
               {area.name}
@@ -38,8 +30,8 @@ function AssignedArea({ area }: { area: Area }) {
           {above && (
             <span className="text-sm text-soft-foreground">{above}</span>
           )}
-          <AreaCounts count={children.isLoading ? undefined : total} />
-        </span>
+          <AreaCounts stats={stats} />
+        </div>
         <ChevronRight
           className="size-5 shrink-0 text-soft-foreground"
           aria-hidden="true"
@@ -53,6 +45,7 @@ export default function Home() {
   const { t } = useTranslation();
   const user = useCurrentUser();
   const areas = assignedAreas(user);
+  const stats = useAreaStats(areas.map((area) => area.id));
   const name = [user?.first_name, user?.last_name].filter(Boolean).join(" ");
 
   return (
@@ -71,7 +64,7 @@ export default function Home() {
         ) : (
           <ul className="flex flex-col gap-2">
             {areas.map((area) => (
-              <AssignedArea key={area.id} area={area} />
+              <AssignedArea key={area.id} area={area} stats={stats[area.id]} />
             ))}
           </ul>
         )}

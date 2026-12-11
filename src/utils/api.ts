@@ -5,6 +5,7 @@ import type {
   Area,
   Household,
   HouseholdMember,
+  HouseholdStats,
   HouseholdWrite,
   Paginated,
   Person,
@@ -171,6 +172,15 @@ export const API = {
       "GET",
       undefined,
       query,
+    ),
+
+  householdStats: (organizationIds: string[], signal?: AbortSignal) =>
+    request<{ results: HouseholdStats[] }>(
+      `${HOUSEHOLD_API}/households/stats/`,
+      "POST",
+      { organization_ids: organizationIds },
+      undefined,
+      { signal },
     ),
 
   household: (areaId: string, householdId: string) =>

@@ -13,8 +13,8 @@ real use. Everything in `demo/` is made-up data.**
 
 A field worker (WHV, VHN or MLHP) doing the yearly denominator survey can:
 
-1. Open **MTM survey** and see the areas assigned to her, with how many
-   households are verified.
+1. Open **MTM survey** and see household totals and visit statuses across each
+   assigned area and all its descendants.
 2. Open a habitation, then a street, and see its households. Filter by status.
 3. Open a household and mark it **Address verified** or **Visited, not verified**.
 4. Save the household's location from the phone's GPS.
@@ -36,7 +36,7 @@ Users with view access get the same screens, read only.
 | --- | --- |
 | Care FE | 3.1.0, commit `3362288` |
 | Care backend | commit `31c18d0` |
-| `care_tn` plug | ohcnetwork/tn_mtm, with the Aadhaar household lookup endpoints |
+| `care_tn` plug | ohcnetwork/tn_mtm, with the household stats and Aadhaar lookup endpoints |
 | Node | 24 for Care FE. The plugin also builds on Node 22. |
 
 The Aadhaar lookup uses the configured PDS integration in the `care_tn`
@@ -158,9 +158,10 @@ Things to know:
   household tag `Address verified` or `Visited, not verified`. It keeps at most
   one of the two and leaves other tags alone. Anyone who can edit tags can
   change the status.
-- **Counts are many small requests.** `care_tn` has no count endpoint. The app
-  asks each area for one row and reads the total: two requests per area. Counts
-  cover an area and the areas one level below it, up to 100 of them.
+- **Household stats roll up across the full hierarchy.** MTM loads totals and
+  visit statuses in a batch for the assigned areas on Home or the selected
+  area and its displayed children on an area page. The household list on
+  each area page shows the households registered directly in that area.
 - **Styles follow Care UI.** Colours point at the host's tokens, so the app
   follows light, dark, high contrast and the colour vision themes. The plugin's
   stylesheet writes nothing outside its own container.

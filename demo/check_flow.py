@@ -56,13 +56,14 @@ def get(token, path, **query):
     return json.load(urllib.request.urlopen(request))
 
 
-def household_counts(token, area_ids):
-    total = verified = 0
-    for area_id in area_ids:
-        base = f"/api/care_tn/organizations/{area_id}/households/"
-        total += get(token, base, limit=1)["count"]
-        verified += get(token, base, limit=1, tag=VERIFIED)["count"]
-    return verified, total
+def household_stats(token, area_ids):
+    request = urllib.request.Request(
+        f"{API}/api/care_tn/households/stats/",
+        data=json.dumps({"organization_ids": area_ids}).encode(),
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+    )
+    results = json.load(urllib.request.urlopen(request))["results"]
+    return {row["organization"]: row for row in results}
 
 
 async def open_as(browser, username, *, location=True, mobile=True):
@@ -126,8 +127,10 @@ async def main():
         if "No. 12," in h["address"]
     )
     area_ids = [area["id"], *[s["id"] for s in streets]]
-    verified, total = household_counts(worker, area_ids)
-    street_verified, street_total = household_counts(worker, [street["id"]])
+    stats = household_stats(worker, area_ids)
+    verified, total = stats[area["id"]]["verified"], stats[area["id"]]["total"]
+    street_verified = stats[street["id"]]["verified"]
+    street_total = stats[street["id"]]["total"]
     address = f"Check {STAMP}, Mariamman Koil Street, Kudikadu Colony"
     person = f"Check Person {STAMP}"
 
@@ -136,20 +139,51 @@ async def main():
 
         # ---- field worker ----
         context, page = await open_as(browser, "mtm-whv")
+        stats_requests = []
+
+        def track_stats_request(request):
+            if (
+                request.method == "POST"
+                and urllib.parse.urlsplit(request.url).path == "/api/care_tn/households/stats/"
+            ):
+                stats_requests.append(set(request.post_data_json["organization_ids"]))
+
+        page.on("request", track_stats_request)
         await page.goto(f"{FE}/mtm", wait_until="networkidle")
         await page.wait_for_selector(f"text={verified} of {total} households verified", timeout=60000)
         text = await body(page)
         check("home lists the assigned area with its counts", "Kudikadu Colony" in text)
+        check(
+            "home batches the assigned areas into one stats request",
+            stats_requests == [
+                {o["id"] for o in me["organizations"] if o["org_type"] == "govt"}
+            ],
+        )
         check("home greets the signed-in user", "Hello, Selvi M" in text)
         check("text is translated", "mtm__" not in text)
         check("page is inside the scoped container", await page.locator(".care-mtm-container").count() > 0)
         await shot(page, "home")
 
+        stats_requests.clear()
         await page.click("text=Kudikadu Colony")
         await page.wait_for_selector("text=Areas in Kudikadu Colony")
         await page.wait_for_selector(f"text={street_verified} of {street_total} households verified")
         text = await body(page)
         check("area lists its streets with counts", all(s["name"] in text for s in streets))
+        check("area batches its own and its street stats", stats_requests == [set(area_ids)])
+        check(
+            "area shows rolled-up totals and a separate direct household list",
+            all(
+                label in text
+                for label in [
+                    "Household stats including all child areas",
+                    f"{verified} of {total} households verified",
+                    f"{stats[area['id']]['not_verified']} visited, not verified",
+                    f"{stats[area['id']]['not_visited']} not visited",
+                    f"Households registered directly in {area['name']}",
+                ]
+            ),
+        )
         await shot(page, "area")
 
         await page.click("text=Mariamman Koil Street")
