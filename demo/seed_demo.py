@@ -44,6 +44,7 @@ ROLES = {
     "MTM Field Worker": [
         "can_view_tn_households",
         "can_manage_tn_households",
+        "can_lookup_tn_households_by_aadhaar",
         "can_view_organization",
         "can_read_facility",
         "can_list_patients",

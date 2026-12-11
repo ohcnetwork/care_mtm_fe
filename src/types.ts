@@ -46,11 +46,35 @@ export interface HouseholdWrite {
   longitude?: string | null;
 }
 
+export interface AadhaarHouseholdPreview {
+  token: string;
+  address: string;
+  members: {
+    name: string;
+    gender: string | null;
+    date_of_birth: string | null;
+    phone_number: string;
+    relationship: string;
+  }[];
+}
+
+export interface AadhaarMemberDetails {
+  gender?: Gender;
+  date_of_birth?: string;
+}
+
+export type AadhaarHouseholdImport = Omit<HouseholdWrite, "tags"> & {
+  token: string;
+  phone_number?: string;
+  member_details?: (AadhaarMemberDetails & { index: number })[];
+};
+
 export interface HouseholdMember {
   id: string;
   name: string;
   gender: string;
   year_of_birth: number | null;
+  relationship?: string | null;
 }
 
 export interface Person extends HouseholdMember {

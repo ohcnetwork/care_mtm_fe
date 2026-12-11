@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { readErrorMessage } from "./api";
+import { API, readErrorMessage } from "./api";
 
 describe("readErrorMessage", () => {
   it("reads DRF detail", () => {
@@ -39,5 +39,41 @@ describe("readErrorMessage", () => {
 
   it("falls back to the status", () => {
     expect(readErrorMessage(502, null)).toBe("Request failed with status 502");
+  });
+});
+
+describe("Aadhaar household requests", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("sends the Aadhaar number in the lookup body and the token in confirmation", async () => {
+    const aadhaar = "123456789012";
+    const fetch = vi.fn().mockImplementation(() => new Response("{}"));
+    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("window", { CARE_API_URL: "https://care.example" });
+    vi.stubGlobal("localStorage", { getItem: () => "staff-token" });
+
+    await API.lookupAadhaarHousehold("area", aadhaar, "household");
+    await API.importAadhaarHousehold("area", { token: "preview-token" });
+
+    const base =
+      "https://care.example/api/care_tn/organizations/area/households";
+    expect(fetch).toHaveBeenNthCalledWith(
+      1,
+      `${base}/lookup-aadhaar/`,
+      expect.objectContaining({
+        method: "POST",
+        cache: "no-store",
+        body: JSON.stringify({ aadhaar, household_id: "household" }),
+      }),
+    );
+    expect(fetch).toHaveBeenNthCalledWith(
+      2,
+      `${base}/import-aadhaar/`,
+      expect.objectContaining({
+        method: "POST",
+        cache: "no-store",
+        body: JSON.stringify({ token: "preview-token" }),
+      }),
+    );
   });
 });

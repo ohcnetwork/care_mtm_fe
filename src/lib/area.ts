@@ -1,4 +1,4 @@
-import { CAN_MANAGE, CAN_VIEW } from "@/config";
+import { CAN_LOOKUP_AADHAAR, CAN_MANAGE, CAN_VIEW } from "@/config";
 import type { Area, AreaParent, CurrentUser } from "@/types";
 
 /** "block_panchayat" -> "Block panchayat". Empty when the type is unknown. */
@@ -24,7 +24,13 @@ export function householdAccess(
 ) {
   const permissions = area?.permissions ?? [];
   const canManage = !!user?.is_superuser || permissions.includes(CAN_MANAGE);
-  return { canManage, canView: canManage || permissions.includes(CAN_VIEW) };
+  return {
+    canManage,
+    canView: canManage || permissions.includes(CAN_VIEW),
+    canLookupAadhaar:
+      canManage &&
+      (!!user?.is_superuser || permissions.includes(CAN_LOOKUP_AADHAAR)),
+  };
 }
 
 /** Government areas the user holds a role in, as listed on their profile. */

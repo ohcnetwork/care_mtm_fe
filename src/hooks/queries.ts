@@ -7,7 +7,11 @@ import {
 } from "@tanstack/react-query";
 
 import { MAX_CHILD_AREAS, PAGE_SIZE, PLUGIN_SLUG, STATUS_TAGS } from "@/config";
-import type { HouseholdWrite, PersonCreate } from "@/types";
+import type {
+  AadhaarHouseholdImport,
+  HouseholdWrite,
+  PersonCreate,
+} from "@/types";
 import { API, ApiError } from "@/utils/api";
 
 /** Every key starts with the plugin slug: the query cache is the host's. */
@@ -136,6 +140,27 @@ export function useCreateHousehold(areaId: string) {
   return useMutation({
     mutationFn: (body: HouseholdWrite) => API.createHousehold(areaId, body),
     onSuccess: refresh,
+  });
+}
+
+export function useImportAadhaarHousehold(areaId: string) {
+  const client = useQueryClient();
+  const refresh = useRefreshArea(areaId);
+  return useMutation({
+    mutationFn: (body: AadhaarHouseholdImport) =>
+      API.importAadhaarHousehold(areaId, body),
+    gcTime: 0,
+    networkMode: "always",
+    retry: false,
+    onSuccess: (household) => {
+      client.setQueryData(key("household", areaId, household.id), household);
+      return Promise.all([
+        refresh(),
+        client.invalidateQueries({
+          queryKey: key("members", areaId, household.id),
+        }),
+      ]);
+    },
   });
 }
 

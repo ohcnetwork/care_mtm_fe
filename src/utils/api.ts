@@ -1,5 +1,7 @@
 import { CORE_API, HOUSEHOLD_API } from "@/config";
 import type {
+  AadhaarHouseholdImport,
+  AadhaarHouseholdPreview,
   Area,
   Household,
   HouseholdMember,
@@ -71,6 +73,7 @@ async function request<T>(
   method: Method = "GET",
   body?: unknown,
   query?: Query,
+  options?: Pick<RequestInit, "cache" | "signal">,
 ): Promise<T> {
   let url = `${window.CARE_API_URL ?? ""}${path}`;
   if (query) {
@@ -89,6 +92,7 @@ async function request<T>(
   let response: Response;
   try {
     response = await fetch(url, {
+      ...options,
       method,
       headers: {
         Accept: "application/json",
@@ -152,6 +156,29 @@ export const API = {
 
   createHousehold: (areaId: string, body: HouseholdWrite) =>
     request<Household>(`${households(areaId)}/`, "POST", body),
+
+  lookupAadhaarHousehold: (
+    areaId: string,
+    aadhaar: string,
+    householdId?: string,
+    signal?: AbortSignal,
+  ) =>
+    request<AadhaarHouseholdPreview>(
+      `${households(areaId)}/lookup-aadhaar/`,
+      "POST",
+      { aadhaar, ...(householdId ? { household_id: householdId } : {}) },
+      undefined,
+      { cache: "no-store", signal },
+    ),
+
+  importAadhaarHousehold: (areaId: string, body: AadhaarHouseholdImport) =>
+    request<Household>(
+      `${households(areaId)}/import-aadhaar/`,
+      "POST",
+      body,
+      undefined,
+      { cache: "no-store" },
+    ),
 
   updateHousehold: (
     areaId: string,

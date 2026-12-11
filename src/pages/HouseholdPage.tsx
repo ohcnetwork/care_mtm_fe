@@ -2,6 +2,10 @@ import { ExternalLink, MapPin, Pencil, Plus, UserRound, X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 
+import {
+  AadhaarHouseholdLookup,
+  AadhaarImportError,
+} from "@/components/AadhaarHouseholdLookup";
 import { AppLink } from "@/components/AppLink";
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { Screen } from "@/components/Screen";
@@ -18,10 +22,12 @@ import { Segmented } from "@/components/ui/segmented";
 import {
   useArea,
   useHousehold,
+  useImportAadhaarHousehold,
   useMembers,
   useRemoveMember,
   useUpdateHousehold,
 } from "@/hooks/queries";
+import { useAadhaarLookup } from "@/hooks/useAadhaarLookup";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useLocationReader } from "@/hooks/useLocationReader";
 import { householdAccess } from "@/lib/area";
@@ -274,6 +280,7 @@ function MemberRow({
   const [confirming, setConfirming] = useState(false);
   const age = ageFromYear(member.year_of_birth);
   const details = [
+    member.relationship,
     t(`mtm__gender_${member.gender}`, { defaultValue: member.gender }),
     age === null ? null : t("mtm__age_years", { count: age }),
   ]
@@ -391,6 +398,85 @@ function PeopleCard({
   );
 }
 
+function AadhaarImportCard({
+  areaId,
+  household,
+}: {
+  areaId: string;
+  household: Household;
+}) {
+  const { t } = useTranslation();
+  const lookup = useAadhaarLookup(areaId, household.id);
+  const importHousehold = useImportAadhaarHousehold(areaId);
+  const [replaceAddress, setReplaceAddress] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const { preview } = lookup;
+
+  const save = () => {
+    if (!preview || importHousehold.isPending) return;
+    const confirmation = lookup.buildConfirmation();
+    if (!confirmation) return;
+    importHousehold.mutate(
+      {
+        ...confirmation,
+        ...(replaceAddress ? { address: preview.address } : {}),
+      },
+      {
+        onSuccess: () => {
+          lookup.clear();
+          importHousehold.reset();
+          setReplaceAddress(false);
+          setSaved(true);
+        },
+      },
+    );
+  };
+
+  return (
+    <>
+      <AadhaarHouseholdLookup
+        lookup={lookup}
+        disabled={importHousehold.isPending}
+        showAddress
+        onClear={() => {
+          lookup.clear();
+          importHousehold.reset();
+          setReplaceAddress(false);
+          setSaved(false);
+        }}
+      >
+        {preview && (
+          <>
+            {preview.address !== household.address && (
+              <label className="flex min-h-11 items-center gap-2 text-sm text-foreground">
+                <input
+                  className="size-4"
+                  type="checkbox"
+                  checked={replaceAddress}
+                  disabled={importHousehold.isPending}
+                  onChange={(event) => setReplaceAddress(event.target.checked)}
+                />
+                {t("mtm__aadhaar_replace_address")}
+              </label>
+            )}
+            {importHousehold.error && (
+              <AadhaarImportError error={importHousehold.error} />
+            )}
+            <Button disabled={importHousehold.isPending} onClick={save}>
+              {importHousehold.isPending
+                ? t("mtm__saving")
+                : t("mtm__aadhaar_import")}
+            </Button>
+          </>
+        )}
+      </AadhaarHouseholdLookup>
+      {saved && !lookup.isPending && !lookup.error && !preview && (
+        <Notice tone="ok">{t("mtm__aadhaar_imported")}</Notice>
+      )}
+    </>
+  );
+}
+
 export default function HouseholdPage({
   areaId,
   householdId,
@@ -402,7 +488,7 @@ export default function HouseholdPage({
   const user = useCurrentUser();
   const area = useArea(areaId);
   const household = useHousehold(areaId, householdId);
-  const { canManage } = householdAccess(area.data, user);
+  const { canManage, canLookupAadhaar } = householdAccess(area.data, user);
 
   return (
     <Screen
@@ -444,6 +530,9 @@ export default function HouseholdPage({
             householdId={householdId}
             canManage={canManage}
           />
+          {canLookupAadhaar && (
+            <AadhaarImportCard areaId={areaId} household={household.data} />
+          )}
         </>
       )}
     </Screen>

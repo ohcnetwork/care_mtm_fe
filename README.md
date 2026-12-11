@@ -21,6 +21,9 @@ A field worker (WHV, VHN or MLHP) doing the yearly denominator survey can:
 5. List the people who live there: link someone already in Care, or register a
    new person and link them.
 6. Add a household that is not on the list.
+7. Look up a household by any member's Aadhaar number, review its PDS address
+   and family members, then save a new household or import the members into an
+   existing one.
 
 Users with view access get the same screens, read only.
 
@@ -30,10 +33,11 @@ Users with view access get the same screens, read only.
 | --- | --- |
 | Care FE | 3.1.0, commit `3362288` |
 | Care backend | commit `31c18d0` |
-| `care_tn` plug | ohcnetwork/tn_mtm, commit `81ca323` |
+| `care_tn` plug | ohcnetwork/tn_mtm, with the Aadhaar household lookup endpoints |
 | Node | 24 for Care FE. The plugin also builds on Node 22. |
 
-No change to Care, Care FE or `care_tn` is needed.
+The Aadhaar lookup uses the configured PDS integration in the `care_tn`
+backend plug.
 
 ## Run it locally
 
@@ -118,6 +122,7 @@ role and assign the role on an area or any area above it.
 | --- | --- |
 | `can_view_tn_households` | See households and their people |
 | `can_manage_tn_households` | Also change status, address and location, add households, add and remove people |
+| `can_lookup_tn_households_by_aadhaar` | Look up and import PDS households with household management access |
 
 To link or register people the role also needs Care's `can_list_patients`,
 `can_create_patient` and `can_write_patient`. The demo seed creates an
@@ -177,9 +182,8 @@ person on each run, so run it on a demo database only.
 
 ## Known limits
 
-- **Not in `care_tn` yet, so not here:** fetching family members by ration
-  card, resident or non resident status, ABHA, HMIS PIN and PICME checks, the
-  DDHS correction lock, MTM screening, appointments.
+- **Pending features:** resident or non resident status, ABHA, HMIS PIN and
+  PICME checks, the DDHS correction lock, MTM screening, appointments.
 - **No offline mode.** A lost connection shows a message and a retry button.
 - **A phone number is required** to register a person, because Care requires
   it. The form says to use the family's contact number.

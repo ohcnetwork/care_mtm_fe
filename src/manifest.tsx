@@ -51,9 +51,15 @@ const manifest: Manifest = {
     "/mtm": () => page(<Home />),
     "/mtm/areas/:areaId": ({ areaId }) => page(<AreaPage areaId={areaId} />),
     "/mtm/areas/:areaId/new": ({ areaId }) =>
-      page(<NewHouseholdPage areaId={areaId} />),
+      page(<NewHouseholdPage key={areaId} areaId={areaId} />),
     "/mtm/areas/:areaId/households/:householdId": ({ areaId, householdId }) =>
-      page(<HouseholdPage areaId={areaId} householdId={householdId} />),
+      page(
+        <HouseholdPage
+          key={`${areaId}/${householdId}`}
+          areaId={areaId}
+          householdId={householdId}
+        />,
+      ),
     "/mtm/areas/:areaId/households/:householdId/add-person": ({
       areaId,
       householdId,
