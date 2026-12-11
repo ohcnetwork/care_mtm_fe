@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { API, readErrorMessage } from "./api";
+import {
+  API,
+  ApiError,
+  readErrorMessage,
+  readHouseholdProviderError,
+} from "./api";
 
 describe("readErrorMessage", () => {
   it("reads DRF detail", () => {
@@ -39,6 +44,26 @@ describe("readErrorMessage", () => {
 
   it("falls back to the status", () => {
     expect(readErrorMessage(502, null)).toBe("Request failed with status 502");
+  });
+});
+
+describe("readHouseholdProviderError", () => {
+  it("reads a diagnostic for the requested provider", () => {
+    const detail = "Care could not connect to NHM.";
+    const error = new ApiError(502, { code: "nhm_connection", detail }, detail);
+    expect(readHouseholdProviderError(error, "nhm")).toBe(detail);
+    expect(readHouseholdProviderError(error, "pds")).toBeUndefined();
+  });
+
+  it("leaves gateway, unclassified, and other HTTP errors to the caller", () => {
+    const detail = "Gateway error";
+    for (const error of [
+      new ApiError(502, null, detail),
+      new ApiError(502, { detail }, detail),
+      new ApiError(403, { code: "pds_configuration", detail }, detail),
+    ]) {
+      expect(readHouseholdProviderError(error, "pds")).toBeUndefined();
+    }
   });
 });
 

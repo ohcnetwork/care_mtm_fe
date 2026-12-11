@@ -2,7 +2,7 @@ import { type FormEvent, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import { useImportRationShop } from "@/hooks/queries";
-import { ApiError } from "@/utils/api";
+import { ApiError, readHouseholdProviderError } from "@/utils/api";
 
 import { ErrorNotice } from "./ErrorNotice";
 import { Card, Field, Notice, inputClass } from "./ui/basics";
@@ -102,6 +102,7 @@ export function RationShopImport({
             <ErrorNotice
               error={error}
               forbidden={error instanceof ApiError ? error.message : undefined}
+              serverDetail={readHouseholdProviderError(error, "nhm")}
             />
           )}
           {preview.data &&

@@ -39,6 +39,27 @@ export const isForbidden = (error: unknown) =>
 export const isNotFound = (error: unknown) =>
   error instanceof ApiError && error.status === 404;
 
+/** Read a diagnostic explicitly classified by the Care household API. */
+export function readHouseholdProviderError(
+  error: unknown,
+  provider: "nhm" | "pds",
+): string | undefined {
+  if (!(error instanceof ApiError) || ![502, 503].includes(error.status)) return;
+  const { data } = error;
+  if (
+    data &&
+    typeof data === "object" &&
+    "code" in data &&
+    typeof data.code === "string" &&
+    data.code.startsWith(`${provider}_`) &&
+    "detail" in data &&
+    typeof data.detail === "string" &&
+    data.detail.trim()
+  ) {
+    return data.detail;
+  }
+}
+
 /**
  * Pulls a readable message out of the error shapes Care returns: DRF's
  * `detail`, DRF field errors, and the `errors` list of pydantic resources.

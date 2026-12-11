@@ -7,7 +7,7 @@ import { Card, Field, Notice, inputClass } from "@/components/ui/basics";
 import { Button } from "@/components/ui/button";
 import type { useAadhaarLookup } from "@/hooks/useAadhaarLookup";
 import type { Gender } from "@/types";
-import { ApiError } from "@/utils/api";
+import { ApiError, readHouseholdProviderError } from "@/utils/api";
 
 const GENDERS: Gender[] = ["female", "male", "transgender", "non_binary"];
 
@@ -16,7 +16,12 @@ export function AadhaarImportError({ error }: { error: unknown }) {
   if (error instanceof ApiError && error.status === 410) {
     return <Notice tone="warn">{t("mtm__aadhaar_expired")}</Notice>;
   }
-  return <ErrorNotice error={error} />;
+  return (
+    <ErrorNotice
+      error={error}
+      serverDetail={readHouseholdProviderError(error, "pds")}
+    />
+  );
 }
 
 export function AadhaarHouseholdLookup({
@@ -94,7 +99,10 @@ export function AadhaarHouseholdLookup({
           {error instanceof ApiError && error.status === 404 ? (
             <Notice tone="warn">{t("mtm__aadhaar_no_match")}</Notice>
           ) : error instanceof ApiError && [502, 503].includes(error.status) ? (
-            <Notice tone="warn">{t("mtm__aadhaar_unavailable")}</Notice>
+            <Notice tone="warn">
+              {readHouseholdProviderError(error, "pds") ??
+                t("mtm__aadhaar_unavailable")}
+            </Notice>
           ) : (
             !!error && <ErrorNotice error={error} />
           )}

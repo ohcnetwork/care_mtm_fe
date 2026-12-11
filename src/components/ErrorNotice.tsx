@@ -10,11 +10,14 @@ export function ErrorNotice({
   error,
   onRetry,
   forbidden,
+  serverDetail,
 }: {
   error: unknown;
   onRetry?: () => void;
   /** Message for a 403, where the default is too general. */
   forbidden?: string;
+  /** A safe diagnostic from a server error with a recognized response shape. */
+  serverDetail?: string;
 }) {
   const { t } = useTranslation();
   let message: string;
@@ -34,7 +37,7 @@ export function ErrorNotice({
     message = error.message;
     canRetry = false;
   } else {
-    message = t("mtm__error_server");
+    message = serverDetail ?? t("mtm__error_server");
   }
   return (
     <Notice tone="bad">
