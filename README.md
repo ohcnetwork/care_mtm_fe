@@ -24,6 +24,9 @@ A field worker (WHV, VHN or MLHP) doing the yearly denominator survey can:
 7. Look up a household by any member's Aadhaar number, review its PDS address
    and family members, then save a new household or import the members into an
    existing one.
+8. Open a village, Gram Panchayat or habitation to import household addresses
+   returned by NHM for a ration shop code. Preview the counts and confirm to
+   save the households under the selected area.
 
 Users with view access get the same screens, read only.
 
@@ -37,7 +40,8 @@ Users with view access get the same screens, read only.
 | Node | 24 for Care FE. The plugin also builds on Node 22. |
 
 The Aadhaar lookup uses the configured PDS integration in the `care_tn`
-backend plug.
+backend plug. Ration shop imports use its NHM integration. A household manager
+can import a shop assigned to the selected area. Superusers can import any shop.
 
 ## Run it locally
 
@@ -115,13 +119,13 @@ plugin boundary.
 
 ## Roles
 
-Access comes from the two permissions `care_tn` registers. Grant them in a Care
-role and assign the role on an area or any area above it.
+Grant `care_tn` permissions in a Care role and assign the role on an area or any
+area above it.
 
 | Permission | In the app |
 | --- | --- |
 | `can_view_tn_households` | See households and their people |
-| `can_manage_tn_households` | Also change status, address and location, add households, add and remove people |
+| `can_manage_tn_households` | Change status, address and location, add and import households, add and remove people |
 | `can_lookup_tn_households_by_aadhaar` | Look up and import PDS households with household management access |
 
 To link or register people the role also needs Care's `can_list_patients`,

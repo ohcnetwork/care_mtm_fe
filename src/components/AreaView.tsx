@@ -14,6 +14,7 @@ import { isForbidden } from "@/utils/api";
 import { AppLink } from "./AppLink";
 import { AreaCounts } from "./AreaCounts";
 import { ErrorNotice } from "./ErrorNotice";
+import { RationShopImport } from "./RationShopImport";
 import { StatusBadge } from "./StatusBadge";
 import { Badge, Card, Notice, Spinner } from "./ui/basics";
 import { Button, buttonClass } from "./ui/button";
@@ -21,6 +22,7 @@ import { Segmented } from "./ui/segmented";
 
 type Filter = "all" | "verified" | "not_verified";
 
+const VILLAGE_LEVELS = new Set(["village", "grama_panchayat", "habitation"]);
 const ROW_LINK =
   "flex min-h-14 items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-xs hover:bg-soft-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
@@ -119,6 +121,10 @@ function Households({ area, canManage }: { area: Area; canManage: boolean }) {
   const households = useHouseholds(area.id, tag);
   const rows = households.data?.pages.flatMap((page) => page.results) ?? [];
   const total = households.data?.pages[0]?.count ?? 0;
+  const canImport =
+    canManage &&
+    area.org_type === "govt" &&
+    VILLAGE_LEVELS.has(area.metadata?.govt_org_type ?? "");
   // A parent area usually holds no households itself: skip the filter there.
   const isEmptyParent =
     area.has_children && filter === "all" && !!households.data && total === 0;
@@ -134,6 +140,10 @@ function Households({ area, canManage }: { area: Area; canManage: boolean }) {
         </h2>
         {households.data && !isEmptyParent && <Badge>{total}</Badge>}
       </div>
+
+      {canImport && (
+        <RationShopImport key={area.id} areaId={area.id} areaName={area.name} />
+      )}
 
       {!isEmptyParent && (
         <Segmented<Filter>

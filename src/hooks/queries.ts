@@ -143,6 +143,19 @@ export function useCreateHousehold(areaId: string) {
   });
 }
 
+export function useImportRationShop(areaId: string, dryRun: boolean) {
+  const refresh = useRefreshArea(areaId);
+  return useMutation({
+    mutationFn: (shopCode: string) =>
+      API.importRationShop(areaId, shopCode, dryRun),
+    networkMode: "always",
+    retry: false,
+    onSuccess: (result) => {
+      if (!result.dry_run) return refresh();
+    },
+  });
+}
+
 export function useImportAadhaarHousehold(areaId: string) {
   const client = useQueryClient();
   const refresh = useRefreshArea(areaId);

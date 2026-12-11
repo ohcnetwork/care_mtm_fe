@@ -9,6 +9,7 @@ import type {
   Paginated,
   Person,
   PersonCreate,
+  RationShopImportResult,
 } from "@/types";
 
 const STAFF_TOKEN_KEY = "care_access_token";
@@ -156,6 +157,12 @@ export const API = {
 
   createHousehold: (areaId: string, body: HouseholdWrite) =>
     request<Household>(`${households(areaId)}/`, "POST", body),
+
+  importRationShop: (areaId: string, shopCode: string, dryRun: boolean) =>
+    request<RationShopImportResult>(`${households(areaId)}/import-nhm/`, "POST", {
+      ration_shop_code: shopCode,
+      dry_run: dryRun,
+    }),
 
   lookupAadhaarHousehold: (
     areaId: string,

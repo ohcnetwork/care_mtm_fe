@@ -46,6 +46,13 @@ export interface HouseholdWrite {
   longitude?: string | null;
 }
 
+export interface RationShopImportResult {
+  fetched: number;
+  created: number;
+  skipped: number;
+  dry_run: boolean;
+}
+
 export interface AadhaarHouseholdPreview {
   token: string;
   address: string;
