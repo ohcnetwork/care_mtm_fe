@@ -22,10 +22,10 @@ A field worker (WHV, VHN or MLHP) doing the yearly denominator survey can:
 4. Link a person already registered in Care or register them from the household.
    Use **Save and add another** to record multiple people on the same visit.
 5. Add a missing household by entering its address or, with lookup access,
-   finding it by Aadhaar.
-6. Look up a household by any member's Aadhaar number, review its PDS address
-   and family members, then save a new household or import the members into an
-   existing one.
+   finding it by ration card or Aadhaar.
+6. Look up a household using its 12-digit ration card number or any member's
+   Aadhaar number. Review its PDS address and family members, then save a new
+   household or import the members into an existing one.
 7. Open a village, Gram Panchayat or habitation to import household addresses
    returned by NHM for a ration shop code. Preview the counts and confirm to
    save the households under the selected area.
@@ -38,10 +38,10 @@ Users with view access get the same screens, read only.
 | --- | --- |
 | Care FE | 3.1.0, commit `3362288` |
 | Care backend | commit `31c18d0` |
-| `care_tn` plug | ohcnetwork/tn_mtm, with the household stats and Aadhaar lookup endpoints |
+| `care_tn` plug | ohcnetwork/tn_mtm, with the household stats and PDS lookup endpoints |
 | Node | 24 for Care FE. The plugin also builds on Node 22. |
 
-The Aadhaar lookup uses the configured PDS integration in the `care_tn`
+Both household lookups use the configured PDS integration in the `care_tn`
 backend plug. Ration shop imports use its NHM integration. A household manager
 can import a shop assigned to the selected area. Superusers can import any shop.
 
@@ -128,7 +128,7 @@ area above it.
 | --- | --- |
 | `can_view_tn_households` | See households and their people |
 | `can_manage_tn_households` | Change status, address and location, add and import households, add and remove people |
-| `can_lookup_tn_households_by_aadhaar` | Look up and import PDS households with household management access |
+| `can_lookup_tn_households_by_aadhaar` | Look up and import PDS households by ration card or Aadhaar with household management access |
 
 To link or register people the role also needs Care's `can_list_patients`,
 `can_create_patient` and `can_write_patient`. The demo seed creates an

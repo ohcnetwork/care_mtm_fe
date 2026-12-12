@@ -1,13 +1,13 @@
 import { CORE_API, HOUSEHOLD_API } from "@/config";
 import type {
-  AadhaarHouseholdImport,
-  AadhaarHouseholdPreview,
   Area,
   Household,
   HouseholdMember,
   HouseholdStats,
   HouseholdWrite,
   Paginated,
+  PdsHouseholdImport,
+  PdsHouseholdPreview,
   Person,
   PersonCreate,
   RationShopImportResult,
@@ -46,7 +46,8 @@ export function readHouseholdProviderError(
   error: unknown,
   provider: "nhm" | "pds",
 ): string | undefined {
-  if (!(error instanceof ApiError) || ![502, 503].includes(error.status)) return;
+  if (!(error instanceof ApiError) || ![502, 503].includes(error.status))
+    return;
   const { data } = error;
   if (
     data &&
@@ -199,10 +200,14 @@ export const API = {
     request<Household>(`${households(areaId)}/`, "POST", body),
 
   importRationShop: (areaId: string, shopCode: string, dryRun: boolean) =>
-    request<RationShopImportResult>(`${households(areaId)}/import-nhm/`, "POST", {
-      ration_shop_code: shopCode,
-      dry_run: dryRun,
-    }),
+    request<RationShopImportResult>(
+      `${households(areaId)}/import-nhm/`,
+      "POST",
+      {
+        ration_shop_code: shopCode,
+        dry_run: dryRun,
+      },
+    ),
 
   lookupAadhaarHousehold: (
     areaId: string,
@@ -210,7 +215,7 @@ export const API = {
     householdId?: string,
     signal?: AbortSignal,
   ) =>
-    request<AadhaarHouseholdPreview>(
+    request<PdsHouseholdPreview>(
       `${households(areaId)}/lookup-aadhaar/`,
       "POST",
       { aadhaar, ...(householdId ? { household_id: householdId } : {}) },
@@ -218,9 +223,26 @@ export const API = {
       { cache: "no-store", signal },
     ),
 
-  importAadhaarHousehold: (areaId: string, body: AadhaarHouseholdImport) =>
+  lookupRationCardHousehold: (
+    areaId: string,
+    rationCardNumber: string,
+    householdId?: string,
+    signal?: AbortSignal,
+  ) =>
+    request<PdsHouseholdPreview>(
+      `${households(areaId)}/lookup-ration-card/`,
+      "POST",
+      {
+        ration_card_number: rationCardNumber,
+        ...(householdId ? { household_id: householdId } : {}),
+      },
+      undefined,
+      { cache: "no-store", signal },
+    ),
+
+  importPdsHousehold: (areaId: string, body: PdsHouseholdImport) =>
     request<Household>(
-      `${households(areaId)}/import-aadhaar/`,
+      `${households(areaId)}/import-pds/`,
       "POST",
       body,
       undefined,

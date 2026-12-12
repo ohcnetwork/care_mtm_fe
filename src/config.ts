@@ -10,7 +10,7 @@ export const CORE_API = "/api/v1";
 /** Permission slugs registered by care_tn. */
 export const CAN_VIEW = "can_view_tn_households";
 export const CAN_MANAGE = "can_manage_tn_households";
-export const CAN_LOOKUP_AADHAAR = "can_lookup_tn_households_by_aadhaar";
+export const CAN_LOOKUP_PDS = "can_lookup_tn_households_by_aadhaar";
 
 /**
  * Visit status is stored as a household tag, because care_tn has no status

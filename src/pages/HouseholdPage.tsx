@@ -14,9 +14,9 @@ import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
-  AadhaarHouseholdLookup,
-  AadhaarImportError,
-} from "@/components/AadhaarHouseholdLookup";
+  PdsHouseholdLookup,
+  PdsImportError,
+} from "@/components/PdsHouseholdLookup";
 import { AppLink } from "@/components/AppLink";
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { Screen } from "@/components/Screen";
@@ -33,12 +33,12 @@ import { Segmented } from "@/components/ui/segmented";
 import {
   useArea,
   useHousehold,
-  useImportAadhaarHousehold,
+  useImportPdsHousehold,
   useMembers,
   useRemoveMember,
   useUpdateHousehold,
 } from "@/hooks/queries";
-import { useAadhaarLookup } from "@/hooks/useAadhaarLookup";
+import { type PdsLookupMethod, usePdsLookup } from "@/hooks/usePdsLookup";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useLocationReader } from "@/hooks/useLocationReader";
 import { householdAccess } from "@/lib/area";
@@ -482,7 +482,7 @@ function PeopleCard({
   areaId,
   household,
   canManage,
-  canLookupAadhaar,
+  canLookupPds,
   members,
   importHousehold,
   busy,
@@ -490,14 +490,14 @@ function PeopleCard({
   areaId: string;
   household: Household;
   canManage: boolean;
-  canLookupAadhaar: boolean;
+  canLookupPds: boolean;
   members: ReturnType<typeof useMembers>;
-  importHousehold: ReturnType<typeof useImportAadhaarHousehold>;
+  importHousehold: ReturnType<typeof useImportPdsHousehold>;
   busy: boolean;
 }) {
   const { t } = useTranslation();
   const remove = useRemoveMember(areaId, household.id);
-  const [showAadhaar, setShowAadhaar] = useState(false);
+  const [showPds, setShowPds] = useState(false);
   const list = members.data?.results ?? [];
   const membershipBusy = remove.isPending || importHousehold.isPending;
 
@@ -530,28 +530,27 @@ function PeopleCard({
             <Plus aria-hidden="true" />
             {t("mtm__add_person")}
           </AppLink>
-          {canLookupAadhaar && (
+          {canLookupPds && (
             <Button
               variant="outline"
-              aria-expanded={showAadhaar}
-              aria-controls="mtm-survey-aadhaar"
+              aria-expanded={showPds}
+              aria-controls="mtm-survey-pds"
               disabled={membershipBusy}
-              onClick={() => setShowAadhaar((open) => !open)}
+              onClick={() => {
+                importHousehold.reset();
+                setShowPds((open) => !open);
+              }}
             >
               <ScanLine aria-hidden="true" />
-              {t(
-                showAadhaar
-                  ? "mtm__survey_aadhaar_close"
-                  : "mtm__survey_aadhaar_open",
-              )}
+              {t(showPds ? "mtm__survey_pds_close" : "mtm__survey_pds_open")}
             </Button>
           )}
         </div>
       )}
-      {canLookupAadhaar && (
-        <div id="mtm-survey-aadhaar" hidden={!showAadhaar}>
-          {showAadhaar && (
-            <AadhaarImportCard
+      {canLookupPds && (
+        <div id="mtm-survey-pds" hidden={!showPds}>
+          {showPds && (
+            <PdsImportCard
               areaId={areaId}
               household={household}
               importHousehold={importHousehold}
@@ -586,7 +585,7 @@ function PeopleCard({
   );
 }
 
-function AadhaarImportCard({
+function PdsImportCard({
   areaId,
   household,
   importHousehold,
@@ -594,14 +593,22 @@ function AadhaarImportCard({
 }: {
   areaId: string;
   household: Household;
-  importHousehold: ReturnType<typeof useImportAadhaarHousehold>;
+  importHousehold: ReturnType<typeof useImportPdsHousehold>;
   busy: boolean;
 }) {
   const { t } = useTranslation();
-  const lookup = useAadhaarLookup(areaId, household.id);
+  const lookup = usePdsLookup(areaId, household.id);
+  const [method, setMethod] = useState<PdsLookupMethod>("aadhaar");
   const [replaceAddress, setReplaceAddress] = useState(false);
   const [saved, setSaved] = useState(false);
   const { preview } = lookup;
+
+  const clearLookup = () => {
+    lookup.clear();
+    importHousehold.reset();
+    setReplaceAddress(false);
+    setSaved(false);
+  };
 
   const save = () => {
     if (!preview || busy) return;
@@ -614,9 +621,7 @@ function AadhaarImportCard({
       },
       {
         onSuccess: () => {
-          lookup.clear();
-          importHousehold.reset();
-          setReplaceAddress(false);
+          clearLookup();
           setSaved(true);
         },
       },
@@ -624,17 +629,28 @@ function AadhaarImportCard({
   };
 
   return (
-    <>
-      <AadhaarHouseholdLookup
+    <div className="flex flex-col gap-3">
+      <Segmented<PdsLookupMethod>
+        label={t("mtm__pds_lookup_method")}
+        value={method}
+        disabled={busy || lookup.isPending}
+        onChange={(value) => {
+          if (!value || value === method) return;
+          clearLookup();
+          setMethod(value);
+        }}
+        options={[
+          { value: "aadhaar", label: t("mtm__survey_use_aadhaar") },
+          { value: "ration-card", label: t("mtm__survey_use_ration_card") },
+        ]}
+      />
+      <PdsHouseholdLookup
+        key={method}
         lookup={lookup}
+        method={method}
         disabled={busy}
         showAddress
-        onClear={() => {
-          lookup.clear();
-          importHousehold.reset();
-          setReplaceAddress(false);
-          setSaved(false);
-        }}
+        onClear={clearLookup}
       >
         {preview && (
           <>
@@ -647,24 +663,24 @@ function AadhaarImportCard({
                   disabled={busy}
                   onChange={(event) => setReplaceAddress(event.target.checked)}
                 />
-                {t("mtm__aadhaar_replace_address")}
+                {t("mtm__pds_replace_address")}
               </label>
             )}
             {importHousehold.error && (
-              <AadhaarImportError error={importHousehold.error} />
+              <PdsImportError error={importHousehold.error} />
             )}
             <Button disabled={busy} onClick={save}>
               {importHousehold.isPending
                 ? t("mtm__saving")
-                : t("mtm__aadhaar_import")}
+                : t("mtm__pds_import")}
             </Button>
           </>
         )}
-      </AadhaarHouseholdLookup>
+      </PdsHouseholdLookup>
       {saved && !lookup.isPending && !lookup.error && !preview && (
-        <Notice tone="ok">{t("mtm__aadhaar_imported")}</Notice>
+        <Notice tone="ok">{t("mtm__pds_imported")}</Notice>
       )}
-    </>
+    </div>
   );
 }
 
@@ -672,17 +688,17 @@ function HouseholdSurvey({
   areaId,
   household,
   canManage,
-  canLookupAadhaar,
+  canLookupPds,
 }: {
   areaId: string;
   household: Household;
   canManage: boolean;
-  canLookupAadhaar: boolean;
+  canLookupPds: boolean;
 }) {
   const members = useMembers(areaId, household.id);
   const update = useUpdateHousehold(areaId, household.id);
   const location = useLocationReader();
-  const importHousehold = useImportAadhaarHousehold(areaId);
+  const importHousehold = useImportPdsHousehold(areaId);
   const busy =
     update.isPending || location.isReading || importHousehold.isPending;
   const cardProps = { household, canManage, update, busy };
@@ -697,7 +713,7 @@ function HouseholdSurvey({
         areaId={areaId}
         household={household}
         canManage={canManage}
-        canLookupAadhaar={canLookupAadhaar}
+        canLookupPds={canLookupPds}
         members={members}
         importHousehold={importHousehold}
         busy={busy}
@@ -717,7 +733,7 @@ export default function HouseholdPage({
   const user = useCurrentUser();
   const area = useArea(areaId);
   const household = useHousehold(areaId, householdId);
-  const { canManage, canLookupAadhaar } = householdAccess(area.data, user);
+  const { canManage, canLookupPds } = householdAccess(area.data, user);
 
   return (
     <Screen
@@ -744,7 +760,7 @@ export default function HouseholdPage({
             areaId={areaId}
             household={household.data}
             canManage={canManage}
-            canLookupAadhaar={canLookupAadhaar}
+            canLookupPds={canLookupPds}
           />
         </>
       )}

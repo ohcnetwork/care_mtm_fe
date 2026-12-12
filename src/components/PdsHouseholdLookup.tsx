@@ -5,16 +5,35 @@ import { useTranslation } from "react-i18next";
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { Card, Field, Notice, inputClass } from "@/components/ui/basics";
 import { Button } from "@/components/ui/button";
-import type { useAadhaarLookup } from "@/hooks/useAadhaarLookup";
+import type { PdsLookupMethod, usePdsLookup } from "@/hooks/usePdsLookup";
 import type { Gender } from "@/types";
 import { ApiError, readHouseholdProviderError } from "@/utils/api";
 
 const GENDERS: Gender[] = ["female", "male", "transgender", "non_binary"];
 
-export function AadhaarImportError({ error }: { error: unknown }) {
+const LOOKUP_FIELDS = {
+  aadhaar: {
+    pattern: /^[2-9][0-9]{11}$/,
+    title: "mtm__aadhaar_lookup_title",
+    label: "mtm__aadhaar_number",
+    hint: "mtm__aadhaar_hint",
+    invalid: "mtm__aadhaar_invalid",
+    noMatch: "mtm__aadhaar_no_match",
+  },
+  "ration-card": {
+    pattern: /^[0-9]{12}$/,
+    title: "mtm__ration_card_lookup_title",
+    label: "mtm__ration_card_number",
+    hint: "mtm__ration_card_hint",
+    invalid: "mtm__ration_card_invalid",
+    noMatch: "mtm__ration_card_no_match",
+  },
+} as const;
+
+export function PdsImportError({ error }: { error: unknown }) {
   const { t } = useTranslation();
   if (error instanceof ApiError && error.status === 410) {
-    return <Notice tone="warn">{t("mtm__aadhaar_expired")}</Notice>;
+    return <Notice tone="warn">{t("mtm__pds_expired")}</Notice>;
   }
   return (
     <ErrorNotice
@@ -24,14 +43,16 @@ export function AadhaarImportError({ error }: { error: unknown }) {
   );
 }
 
-export function AadhaarHouseholdLookup({
+export function PdsHouseholdLookup({
   lookup,
+  method,
   disabled,
   showAddress,
   onClear,
   children,
 }: {
-  lookup: ReturnType<typeof useAadhaarLookup>;
+  lookup: ReturnType<typeof usePdsLookup>;
+  method: PdsLookupMethod;
   disabled?: boolean;
   showAddress?: boolean;
   onClear: () => void;
@@ -42,34 +63,35 @@ export function AadhaarHouseholdLookup({
   const input = useRef<HTMLInputElement>(null);
   const [invalid, setInvalid] = useState(false);
   const { preview, error, isPending } = lookup;
+  const fields = LOOKUP_FIELDS[method];
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (!input.current || disabled || isPending) return;
-    const aadhaar = input.current.value.replace(/[\s-]/g, "");
-    if (!/^[2-9][0-9]{11}$/.test(aadhaar)) {
+    const identifier = input.current.value.replace(/[\s-]/g, "");
+    if (!fields.pattern.test(identifier)) {
       setInvalid(true);
       input.current.focus();
       return;
     }
     input.current.value = "";
     setInvalid(false);
-    void lookup.find(aadhaar);
+    void lookup.find(method, identifier);
   };
 
   return (
     <Card className="flex flex-col gap-3">
       <h2 className="text-base font-medium text-foreground">
-        {t("mtm__aadhaar_lookup_title")}
+        {t(fields.title)}
       </h2>
       {!preview ? (
         <>
           <form onSubmit={submit} noValidate className="flex flex-col gap-3">
             <Field
               id={id}
-              label={t("mtm__aadhaar_number")}
-              hint={t("mtm__aadhaar_hint")}
-              error={invalid ? t("mtm__aadhaar_invalid") : null}
+              label={t(fields.label)}
+              hint={t(fields.hint)}
+              error={invalid ? t(fields.invalid) : null}
             >
               <input
                 ref={input}
@@ -91,17 +113,15 @@ export function AadhaarHouseholdLookup({
               disabled={disabled || isPending}
             >
               <Search aria-hidden="true" />
-              {isPending
-                ? t("mtm__aadhaar_searching")
-                : t("mtm__aadhaar_search")}
+              {isPending ? t("mtm__pds_searching") : t("mtm__pds_search")}
             </Button>
           </form>
           {error instanceof ApiError && error.status === 404 ? (
-            <Notice tone="warn">{t("mtm__aadhaar_no_match")}</Notice>
+            <Notice tone="warn">{t(fields.noMatch)}</Notice>
           ) : error instanceof ApiError && [502, 503].includes(error.status) ? (
             <Notice tone="warn">
               {readHouseholdProviderError(error, "pds") ??
-                t("mtm__aadhaar_unavailable")}
+                t("mtm__pds_unavailable")}
             </Notice>
           ) : (
             !!error && <ErrorNotice error={error} />
@@ -112,7 +132,7 @@ export function AadhaarHouseholdLookup({
           {showAddress && (
             <div>
               <p className="text-sm font-medium text-foreground">
-                {t("mtm__aadhaar_pds_address")}
+                {t("mtm__pds_address")}
               </p>
               <p className="text-sm break-words text-muted-foreground">
                 {preview.address}
@@ -120,7 +140,7 @@ export function AadhaarHouseholdLookup({
             </div>
           )}
           <p className="text-sm font-medium text-foreground" role="status">
-            {t("mtm__aadhaar_members", { count: preview.members.length })}
+            {t("mtm__pds_members", { count: preview.members.length })}
           </p>
           <ul>
             {preview.members.map((member, index) => {
@@ -163,7 +183,7 @@ export function AadhaarHouseholdLookup({
                   {!member.gender && (
                     <Field
                       id={genderId}
-                      label={t("mtm__aadhaar_member_gender", {
+                      label={t("mtm__pds_member_gender", {
                         name: member.name,
                       })}
                       error={missingGender ? t("mtm__gender_required") : null}
@@ -195,12 +215,12 @@ export function AadhaarHouseholdLookup({
                   {!member.date_of_birth && (
                     <Field
                       id={birthDateId}
-                      label={t("mtm__aadhaar_member_birth_date", {
+                      label={t("mtm__pds_member_birth_date", {
                         name: member.name,
                       })}
                       error={
                         invalidBirthDate
-                          ? t("mtm__aadhaar_birth_date_invalid")
+                          ? t("mtm__pds_birth_date_invalid")
                           : null
                       }
                     >
@@ -231,7 +251,7 @@ export function AadhaarHouseholdLookup({
           {lookup.missingPhone && (
             <Field
               id={`${id}-phone`}
-              label={t("mtm__aadhaar_family_phone")}
+              label={t("mtm__pds_family_phone")}
               error={
                 lookup.showErrors && lookup.invalidPhone
                   ? t("mtm__phone_invalid")
@@ -258,7 +278,7 @@ export function AadhaarHouseholdLookup({
           )}
           {children}
           <Button variant="ghost" disabled={disabled} onClick={onClear}>
-            {t("mtm__aadhaar_clear")}
+            {t("mtm__pds_clear")}
           </Button>
         </>
       )}

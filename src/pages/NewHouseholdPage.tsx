@@ -3,9 +3,9 @@ import { type FormEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
 
 import {
-  AadhaarHouseholdLookup,
-  AadhaarImportError,
-} from "@/components/AadhaarHouseholdLookup";
+  PdsHouseholdLookup,
+  PdsImportError,
+} from "@/components/PdsHouseholdLookup";
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { Screen } from "@/components/Screen";
 import {
@@ -20,9 +20,9 @@ import { Segmented } from "@/components/ui/segmented";
 import {
   useArea,
   useCreateHousehold,
-  useImportAadhaarHousehold,
+  useImportPdsHousehold,
 } from "@/hooks/queries";
-import { useAadhaarLookup } from "@/hooks/useAadhaarLookup";
+import { type PdsLookupMethod, usePdsLookup } from "@/hooks/usePdsLookup";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useGo } from "@/hooks/useGo";
 import { useLocationReader } from "@/hooks/useLocationReader";
@@ -30,7 +30,7 @@ import { householdAccess } from "@/lib/area";
 import { type Point, formatPoint } from "@/lib/geo";
 import { paths } from "@/lib/paths";
 
-type EntryMode = "manual" | "aadhaar";
+type EntryMode = "manual" | PdsLookupMethod;
 
 export default function NewHouseholdPage({ areaId }: { areaId: string }) {
   const { t } = useTranslation();
@@ -38,17 +38,17 @@ export default function NewHouseholdPage({ areaId }: { areaId: string }) {
   const user = useCurrentUser();
   const area = useArea(areaId);
   const create = useCreateHousehold(areaId);
-  const importHousehold = useImportAadhaarHousehold(areaId);
-  const lookup = useAadhaarLookup(areaId);
+  const importHousehold = useImportPdsHousehold(areaId);
+  const lookup = usePdsLookup(areaId);
   const location = useLocationReader();
   const [manualAddress, setManualAddress] = useState("");
   const [importAddress, setImportAddress] = useState<string | null>(null);
   const [point, setPoint] = useState<Point | null>(null);
   const [showErrors, setShowErrors] = useState(false);
   const [mode, setMode] = useState<EntryMode>("manual");
-  const { canManage, canLookupAadhaar } = householdAccess(area.data, user);
-  const showLookup = canLookupAadhaar && mode === "aadhaar";
-  const preview = showLookup ? lookup.preview : null;
+  const { canManage, canLookupPds } = householdAccess(area.data, user);
+  const lookupMethod = canLookupPds && mode !== "manual" ? mode : null;
+  const preview = lookupMethod ? lookup.preview : null;
   const address = preview ? (importAddress ?? preview.address) : manualAddress;
   const isEmpty = !address.trim();
   const isSaving = create.isPending || importHousehold.isPending;
@@ -100,13 +100,13 @@ export default function NewHouseholdPage({ areaId }: { areaId: string }) {
         </Notice>
       ) : area.data ? (
         <>
-          {canLookupAadhaar && (
+          {canLookupPds && (
             <Segmented<EntryMode>
               label={t("mtm__survey_household_entry")}
               value={mode}
               disabled={isSaving || lookup.isPending || location.isReading}
               onChange={(value) => {
-                if (!value) return;
+                if (!value || value === mode) return;
                 clearLookup();
                 create.reset();
                 setPoint(null);
@@ -115,12 +115,18 @@ export default function NewHouseholdPage({ areaId }: { areaId: string }) {
               options={[
                 { value: "manual", label: t("mtm__survey_enter_address") },
                 { value: "aadhaar", label: t("mtm__survey_use_aadhaar") },
+                {
+                  value: "ration-card",
+                  label: t("mtm__survey_use_ration_card"),
+                },
               ]}
             />
           )}
-          {showLookup && (
-            <AadhaarHouseholdLookup
+          {lookupMethod && (
+            <PdsHouseholdLookup
+              key={lookupMethod}
               lookup={lookup}
+              method={lookupMethod}
               disabled={isSaving || location.isReading}
               onClear={() => {
                 clearLookup();
@@ -128,7 +134,7 @@ export default function NewHouseholdPage({ areaId }: { areaId: string }) {
               }}
             />
           )}
-          {(!showLookup || preview) && (
+          {(!lookupMethod || preview) && (
             <form onSubmit={submit} noValidate className="flex flex-col gap-4">
               <Card className="flex flex-col gap-4">
                 <Field
@@ -188,7 +194,7 @@ export default function NewHouseholdPage({ areaId }: { areaId: string }) {
               </Card>
               {preview
                 ? importHousehold.error && (
-                    <AadhaarImportError error={importHousehold.error} />
+                    <PdsImportError error={importHousehold.error} />
                   )
                 : create.error && <ErrorNotice error={create.error} />}
               <Button
@@ -198,7 +204,7 @@ export default function NewHouseholdPage({ areaId }: { areaId: string }) {
                 {isSaving
                   ? t("mtm__saving")
                   : preview
-                    ? t("mtm__aadhaar_create")
+                    ? t("mtm__pds_create")
                     : t("mtm__add_household")}
               </Button>
             </form>

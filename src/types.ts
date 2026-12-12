@@ -61,7 +61,7 @@ export interface RationShopImportResult {
   dry_run: boolean;
 }
 
-export interface AadhaarHouseholdPreview {
+export interface PdsHouseholdPreview {
   token: string;
   address: string;
   members: {
@@ -73,15 +73,15 @@ export interface AadhaarHouseholdPreview {
   }[];
 }
 
-export interface AadhaarMemberDetails {
+export interface PdsMemberDetails {
   gender?: Gender;
   date_of_birth?: string;
 }
 
-export type AadhaarHouseholdImport = Omit<HouseholdWrite, "tags"> & {
+export type PdsHouseholdImport = Omit<HouseholdWrite, "tags"> & {
   token: string;
   phone_number?: string;
-  member_details?: (AadhaarMemberDetails & { index: number })[];
+  member_details?: (PdsMemberDetails & { index: number })[];
 };
 
 export interface HouseholdMember {

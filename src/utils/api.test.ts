@@ -67,18 +67,21 @@ describe("readHouseholdProviderError", () => {
   });
 });
 
-describe("Aadhaar household requests", () => {
+describe("PDS household requests", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("sends the Aadhaar number in the lookup body and the token in confirmation", async () => {
-    const aadhaar = "123456789012";
+  it("sends the lookup identifier in the request body and only the token in confirmation", async () => {
+    const aadhaar = "234500000000";
+    const rationCardNumber = "001200000000";
     const fetch = vi.fn().mockImplementation(() => new Response("{}"));
     vi.stubGlobal("fetch", fetch);
     vi.stubGlobal("window", { CARE_API_URL: "https://care.example" });
     vi.stubGlobal("localStorage", { getItem: () => "staff-token" });
 
     await API.lookupAadhaarHousehold("area", aadhaar, "household");
-    await API.importAadhaarHousehold("area", { token: "preview-token" });
+    await API.lookupRationCardHousehold("area", rationCardNumber);
+    await API.lookupRationCardHousehold("area", rationCardNumber, "household");
+    await API.importPdsHousehold("area", { token: "preview-token" });
 
     const base =
       "https://care.example/api/care_tn/organizations/area/households";
@@ -93,7 +96,28 @@ describe("Aadhaar household requests", () => {
     );
     expect(fetch).toHaveBeenNthCalledWith(
       2,
-      `${base}/import-aadhaar/`,
+      `${base}/lookup-ration-card/`,
+      expect.objectContaining({
+        method: "POST",
+        cache: "no-store",
+        body: JSON.stringify({ ration_card_number: rationCardNumber }),
+      }),
+    );
+    expect(fetch).toHaveBeenNthCalledWith(
+      3,
+      `${base}/lookup-ration-card/`,
+      expect.objectContaining({
+        method: "POST",
+        cache: "no-store",
+        body: JSON.stringify({
+          ration_card_number: rationCardNumber,
+          household_id: "household",
+        }),
+      }),
+    );
+    expect(fetch).toHaveBeenNthCalledWith(
+      4,
+      `${base}/import-pds/`,
       expect.objectContaining({
         method: "POST",
         cache: "no-store",

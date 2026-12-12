@@ -15,9 +15,9 @@ import {
 } from "@/config";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import type {
-  AadhaarHouseholdImport,
   HouseholdStats,
   HouseholdWrite,
+  PdsHouseholdImport,
   PersonCreate,
   VisitStatus,
 } from "@/types";
@@ -60,7 +60,11 @@ export function useAreaStats(
   const username = useCurrentUser()?.username;
   const ids = Array.from(new Set(areaIds)).sort();
   const batches: string[][] = [];
-  for (let offset = 0; offset < ids.length; offset += HOUSEHOLD_STATS_BATCH_SIZE) {
+  for (
+    let offset = 0;
+    offset < ids.length;
+    offset += HOUSEHOLD_STATS_BATCH_SIZE
+  ) {
     batches.push(ids.slice(offset, offset + HOUSEHOLD_STATS_BATCH_SIZE));
   }
   const results = useQueries({
@@ -179,12 +183,12 @@ export function useImportRationShop(areaId: string, dryRun: boolean) {
   });
 }
 
-export function useImportAadhaarHousehold(areaId: string) {
+export function useImportPdsHousehold(areaId: string) {
   const client = useQueryClient();
   const refresh = useRefreshArea(areaId);
   return useMutation({
-    mutationFn: (body: AadhaarHouseholdImport) =>
-      API.importAadhaarHousehold(areaId, body),
+    mutationFn: (body: PdsHouseholdImport) =>
+      API.importPdsHousehold(areaId, body),
     gcTime: 0,
     networkMode: "always",
     retry: false,

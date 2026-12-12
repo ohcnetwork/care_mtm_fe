@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 
 import { toIndianMobile } from "@/lib/person";
-import type { AadhaarHouseholdPreview, AadhaarMemberDetails } from "@/types";
+import type { PdsHouseholdPreview, PdsMemberDetails } from "@/types";
 import { API } from "@/utils/api";
+
+export type PdsLookupMethod = "aadhaar" | "ration-card";
 
 const MIN_BIRTH_DATE = "1900-01-01";
 const indianDateFormat = new Intl.DateTimeFormat("en-CA", {
@@ -16,14 +18,12 @@ function validBirthDate(value: string | undefined, today: string) {
   return !!value && value >= MIN_BIRTH_DATE && value <= today;
 }
 
-export function useAadhaarLookup(areaId: string, householdId?: string) {
+export function usePdsLookup(areaId: string, householdId?: string) {
   const controller = useRef<AbortController | null>(null);
-  const [preview, setPreview] = useState<AadhaarHouseholdPreview | null>(null);
+  const [preview, setPreview] = useState<PdsHouseholdPreview | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [isPending, setIsPending] = useState(false);
-  const [details, setDetails] = useState<Record<number, AadhaarMemberDetails>>(
-    {},
-  );
+  const [details, setDetails] = useState<Record<number, PdsMemberDetails>>({});
   const [phone, setPhone] = useState("");
   const [showErrors, setShowErrors] = useState(false);
   const today = indianDateFormat.format(new Date());
@@ -34,17 +34,21 @@ export function useAadhaarLookup(areaId: string, householdId?: string) {
 
   useEffect(() => () => controller.current?.abort(), []);
 
-  const find = async (aadhaar: string) => {
+  const find = async (method: PdsLookupMethod, identifier: string) => {
     if (controller.current) return;
     const request = new AbortController();
     controller.current = request;
     setIsPending(true);
     setError(null);
     try {
-      // The Aadhaar number and lookup response stay outside the shared cache.
-      const result = await API.lookupAadhaarHousehold(
+      // Keep the identifier and preview outside the shared query cache.
+      const fetchPreview =
+        method === "ration-card"
+          ? API.lookupRationCardHousehold
+          : API.lookupAadhaarHousehold;
+      const result = await fetchPreview(
         areaId,
-        aadhaar,
+        identifier,
         householdId,
         request.signal,
       );
@@ -65,7 +69,7 @@ export function useAadhaarLookup(areaId: string, householdId?: string) {
     setShowErrors(false);
   };
 
-  const updateMember = (index: number, update: AadhaarMemberDetails) =>
+  const updateMember = (index: number, update: PdsMemberDetails) =>
     setDetails((current) => ({
       ...current,
       [index]: { ...current[index], ...update },
