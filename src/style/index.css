@@ -17,11 +17,23 @@
 @layer theme, base, components, utilities;
 
 @import "tailwindcss/theme.css" layer(theme) theme(inline);
+@import "tw-animate-css";
+
+/* Care FE switches themes with a .dark class, not the media query. */
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background, #ffffff);
   --color-soft-background: var(--soft-background, #fafafa);
   --color-muted-background: var(--muted-background, #f5f5f5);
+  --color-muted: var(--muted, #f5f5f5);
+  --color-accent: var(--accent, #f5f5f5);
+  --color-accent-foreground: var(--accent-foreground, #171717);
+  --color-secondary: var(--secondary, #f5f5f5);
+  --color-secondary-foreground: var(--secondary-foreground, #171717);
+  --color-card-foreground: var(--card-foreground, #0a0a0a);
+  --color-popover: var(--popover, #ffffff);
+  --color-popover-foreground: var(--popover-foreground, #0a0a0a);
   --color-strong-background: var(--strong-background, #e5e5e5);
   --color-card: var(--card, #ffffff);
 
@@ -35,8 +47,14 @@
   --color-primary-50: var(--primary-50, #ecfdf5);
   --color-primary-100: var(--primary-100, #d1fae5);
   --color-primary-200: var(--primary-200, #a7f3d0);
+  --color-primary-300: var(--primary-300, #6ee7b7);
+  --color-primary-400: var(--primary-400, #34d399);
+  --color-primary-500: var(--primary-500, #10b981);
+  --color-primary-600: var(--primary-600, #059669);
   --color-primary-700: var(--primary-700, #047857);
+  --color-primary-800: var(--primary-800, #065f46);
   --color-primary-900: var(--primary-900, #064e3b);
+  --color-primary-950: var(--primary-950, #022c22);
 
   --color-destructive: var(--destructive, #dc2626);
   --color-destructive-foreground: var(--destructive-foreground, #fef2f2);
@@ -44,6 +62,7 @@
   --color-soft-border: var(--soft-border, #f5f5f5);
   --color-border: var(--border, #e5e5e5);
   --color-strong-border: var(--strong-border, #d4d4d4);
+  --color-stronger-border: var(--stronger-border, #a3a3a3);
   --color-input: var(--input, #d4d4d4);
   --color-ring: var(--ring, #059669);
 
@@ -63,39 +82,40 @@
   --radius-md: calc(var(--radius, 0.625rem) - 2px);
   --radius-lg: var(--radius, 0.625rem);
   --radius-xl: calc(var(--radius, 0.625rem) + 4px);
+  --radius-2xl: calc(var(--radius, 0.625rem) + 8px);
+}
+
+/* Care FE's squircle corners, where the browser supports corner-shape. */
+@utility rounded-squircle-lg {
+  @supports (corner-shape: superellipse(1.6)) {
+    @apply rounded-lg!;
+    corner-shape: superellipse(1.6);
+  }
 }
 
 @layer base {
   .care-mtm-container {
-    --mtm-ok-surface: var(--primary-50, #ecfdf5);
-    --mtm-ok-edge: var(--primary-200, #a7f3d0);
-    --mtm-ok-text: var(--primary-900, #064e3b);
-    --mtm-warn-surface: #fffbeb;
-    --mtm-warn-edge: #fde68a;
-    --mtm-warn-text: #78350f;
-    --mtm-bad-surface: #fef2f2;
-    --mtm-bad-edge: #fecaca;
-    --mtm-bad-text: #991b1b;
+    --mtm-ok-surface: #dcfce7;
+    --mtm-ok-edge: rgb(22 163 74 / 0.45);
+    --mtm-ok-text: #14532d;
+    --mtm-warn-surface: #ffedd5;
+    --mtm-warn-edge: rgb(249 115 22 / 0.45);
+    --mtm-warn-text: #7c2d12;
+    --mtm-bad-surface: #fee2e2;
+    --mtm-bad-edge: rgb(239 68 68 / 0.45);
+    --mtm-bad-text: #7f1d1d;
   }
 
   .dark .care-mtm-container {
-    --mtm-ok-surface: color-mix(
-      in oklab,
-      var(--primary, #34d399) 14%,
-      transparent
-    );
-    --mtm-ok-edge: color-mix(
-      in oklab,
-      var(--primary, #34d399) 35%,
-      transparent
-    );
-    --mtm-ok-text: var(--primary-200, #a7f3d0);
-    --mtm-warn-surface: color-mix(in oklab, #f59e0b 14%, transparent);
-    --mtm-warn-edge: color-mix(in oklab, #f59e0b 40%, transparent);
-    --mtm-warn-text: #fde68a;
-    --mtm-bad-surface: color-mix(in oklab, #ef4444 14%, transparent);
-    --mtm-bad-edge: color-mix(in oklab, #ef4444 40%, transparent);
-    --mtm-bad-text: #fecaca;
+    --mtm-ok-surface: rgb(34 197 94 / 0.15);
+    --mtm-ok-edge: rgb(34 197 94 / 0.35);
+    --mtm-ok-text: #86efac;
+    --mtm-warn-surface: rgb(251 146 60 / 0.15);
+    --mtm-warn-edge: rgb(251 146 60 / 0.35);
+    --mtm-warn-text: #fdba74;
+    --mtm-bad-surface: rgb(248 113 113 / 0.15);
+    --mtm-bad-edge: rgb(248 113 113 / 0.35);
+    --mtm-bad-text: #fca5a5;
   }
 
   /* Tailwind v4 defaults borders to currentColor; use the host's border. */

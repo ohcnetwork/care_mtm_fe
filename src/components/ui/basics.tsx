@@ -1,21 +1,25 @@
 import { Loader2 } from "lucide-react";
-import type { HTMLAttributes, ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-export function Card({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return (
-    <div
-      className={cn(
-        "rounded-xl border border-border bg-card p-4 shadow-xs",
-        className,
-      )}
-      {...props}
-    />
-  );
+import { Badge as CareBadge } from "./care/badge";
+import { Card as CareCard } from "./care/card";
+
+/** Care FE's card, with the padding every MTM card uses. */
+export function Card({ className, ...props }: ComponentProps<typeof CareCard>) {
+  return <CareCard className={cn("rounded-xl p-4", className)} {...props} />;
 }
 
 const BADGE_TONES = {
+  neutral: "neutral",
+  ok: "success",
+  warn: "warning",
+  bad: "destructive",
+} as const;
+
+/** Used where a surface takes the same colours as a badge. */
+const TONE_SURFACES = {
   neutral: "border-border bg-muted-background text-foreground",
   ok: "border-ok-edge bg-ok-surface text-ok-text",
   warn: "border-warn-edge bg-warn-surface text-warn-text",
@@ -24,21 +28,12 @@ const BADGE_TONES = {
 
 export type Tone = keyof typeof BADGE_TONES;
 
+/** Care FE's badge, named by this app's tones. */
 export function Badge({
   tone = "neutral",
-  className,
   ...props
-}: HTMLAttributes<HTMLSpanElement> & { tone?: Tone }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-medium whitespace-nowrap",
-        BADGE_TONES[tone],
-        className,
-      )}
-      {...props}
-    />
-  );
+}: Omit<ComponentProps<typeof CareBadge>, "variant"> & { tone?: Tone }) {
+  return <CareBadge variant={BADGE_TONES[tone]} {...props} />;
 }
 
 /** A message box. `bad` and `warn` are announced to screen readers at once. */
@@ -60,7 +55,7 @@ export function Notice({
         "rounded-lg border px-3 py-2.5 text-sm",
         tone === "neutral"
           ? "border-border bg-soft-background text-muted-foreground"
-          : BADGE_TONES[tone],
+          : TONE_SURFACES[tone],
         className,
       )}
     >
@@ -109,10 +104,11 @@ export function ProgressBar({
   );
 }
 
+/** Care FE's input: 48px on a phone, 40px from md, with a soft focus ring. */
 const FIELD_CLASS =
-  "box-border w-full rounded-md border border-input bg-background px-3 text-base text-foreground shadow-xs placeholder:text-placeholder-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:opacity-50 aria-invalid:border-destructive sm:text-sm";
+  "box-border w-full min-w-0 rounded-md border border-input bg-background px-3 text-base text-foreground shadow-2xs outline-none transition-[color,box-shadow] placeholder:text-placeholder-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 md:px-2.5 md:text-sm";
 
-export const inputClass = cn(FIELD_CLASS, "min-h-11");
+export const inputClass = cn(FIELD_CLASS, "min-h-12 md:min-h-10");
 export const textareaClass = cn(FIELD_CLASS, "min-h-24 py-2.5");
 
 export function Field({

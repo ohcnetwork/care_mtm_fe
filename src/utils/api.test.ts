@@ -127,37 +127,30 @@ describe("PDS household requests", () => {
   });
 });
 
-describe("household stats requests", () => {
+describe("facility household stats", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("sends a single batch for the requested organizations", async () => {
-    const results = [
-      {
-        organization: "parent",
-        total: 9,
-        verified: 4,
-        not_verified: 2,
-        not_visited: 3,
-      },
-    ];
+  it("reads the totals of the facility", async () => {
+    const stats = {
+      total: 9,
+      verified: 4,
+      not_verified: 2,
+      not_visited: 3,
+      areas: [],
+    };
     const fetch = vi
       .fn()
-      .mockImplementation(() => new Response(JSON.stringify({ results })));
+      .mockImplementation(() => new Response(JSON.stringify(stats)));
     vi.stubGlobal("fetch", fetch);
     vi.stubGlobal("window", { CARE_API_URL: "https://care.example" });
     vi.stubGlobal("localStorage", { getItem: () => "staff-token" });
 
-    await expect(API.householdStats(["parent", "child"])).resolves.toEqual({
-      results,
-    });
+    await expect(API.facilityHouseholdStats("hsc")).resolves.toEqual(stats);
 
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(fetch).toHaveBeenCalledWith(
-      "https://care.example/api/care_tn/households/stats/",
-      expect.objectContaining({
-        method: "POST",
-        body: JSON.stringify({ organization_ids: ["parent", "child"] }),
-      }),
+      "https://care.example/api/care_tn/facilities/hsc/households/stats/",
+      expect.objectContaining({ method: "GET" }),
     );
   });
 });
@@ -171,7 +164,7 @@ describe("household survey searches", () => {
     vi.stubGlobal("window", { CARE_API_URL: "https://care.example" });
     vi.stubGlobal("localStorage", { getItem: () => "staff-token" });
 
-    await API.households("area", {
+    await API.facilityHouseholds("hsc", {
       limit: 20,
       offset: 20,
       address: "12A & Main",
@@ -179,7 +172,7 @@ describe("household survey searches", () => {
     });
 
     const url = new URL(fetch.mock.calls[0][0]);
-    expect(url.pathname).toBe("/api/care_tn/organizations/area/households/");
+    expect(url.pathname).toBe("/api/care_tn/facilities/hsc/households/");
     expect(Object.fromEntries(url.searchParams)).toEqual({
       limit: "20",
       offset: "20",

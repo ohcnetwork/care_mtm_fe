@@ -1,16 +1,16 @@
 import { CORE_API, HOUSEHOLD_API } from "@/config";
 import type {
   Area,
+  FacilityHouseholdStats,
   Household,
   HouseholdMember,
-  HouseholdStats,
   HouseholdWrite,
   Paginated,
   PdsHouseholdImport,
   PdsHouseholdPreview,
   Person,
   PersonCreate,
-  RationShopImportResult,
+  QuestionnaireSummary,
   VisitStatus,
 } from "@/types";
 
@@ -158,56 +158,38 @@ export const API = {
   area: (areaId: string) =>
     request<Area>(`${CORE_API}/organization/${areaId}/`),
 
-  childAreas: (areaId: string, limit: number) =>
-    request<Paginated<Area>>(`${CORE_API}/organization/`, "GET", undefined, {
-      parent: areaId,
-      org_type: "govt",
-      limit,
-    }),
-
-  households: (
-    areaId: string,
+  /** The households linked to a facility, across every area. */
+  facilityHouseholds: (
+    facilityId: string,
     query: {
       limit: number;
       offset?: number;
       tag?: string;
       address?: string;
+      smart_card_number?: string;
       visit_status?: VisitStatus;
     },
     signal?: AbortSignal,
   ) =>
     request<Paginated<Household>>(
-      `${households(areaId)}/`,
+      `${HOUSEHOLD_API}/facilities/${facilityId}/households/`,
       "GET",
       undefined,
       query,
       { signal },
     ),
 
-  householdStats: (organizationIds: string[], signal?: AbortSignal) =>
-    request<{ results: HouseholdStats[] }>(
-      `${HOUSEHOLD_API}/households/stats/`,
-      "POST",
-      { organization_ids: organizationIds },
+  facilityHouseholdStats: (facilityId: string, signal?: AbortSignal) =>
+    request<FacilityHouseholdStats>(
+      `${HOUSEHOLD_API}/facilities/${facilityId}/households/stats/`,
+      "GET",
+      undefined,
       undefined,
       { signal },
     ),
 
   household: (areaId: string, householdId: string) =>
     request<Household>(`${households(areaId)}/${householdId}/`),
-
-  createHousehold: (areaId: string, body: HouseholdWrite) =>
-    request<Household>(`${households(areaId)}/`, "POST", body),
-
-  importRationShop: (areaId: string, shopCode: string, dryRun: boolean) =>
-    request<RationShopImportResult>(
-      `${households(areaId)}/import-nhm/`,
-      "POST",
-      {
-        ration_shop_code: shopCode,
-        dry_run: dryRun,
-      },
-    ),
 
   lookupAadhaarHousehold: (
     areaId: string,
@@ -270,10 +252,24 @@ export const API = {
       "PUT",
     ),
 
-  removeMember: (areaId: string, householdId: string, personId: string) =>
-    request<null>(
-      `${households(areaId)}/${householdId}/patients/${personId}/`,
-      "DELETE",
+  /** Active patient forms available in this facility, as Care FE lists them. */
+  patientForms: (
+    facilityId: string,
+    title: string,
+    options?: Pick<RequestInit, "signal">,
+  ) =>
+    request<Paginated<QuestionnaireSummary>>(
+      `${CORE_API}/questionnaire/`,
+      "GET",
+      undefined,
+      {
+        limit: 15,
+        title,
+        status: "active",
+        subject_type: "patient",
+        facility_or_instance: facilityId,
+      },
+      options,
     ),
 
   /** People already registered in Care within this area. */
