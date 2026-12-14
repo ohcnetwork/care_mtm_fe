@@ -29,6 +29,13 @@ export interface Area {
   permissions?: string[];
 }
 
+/** A Care facility, with the user's permissions in it. */
+export interface FacilityAccess {
+  id: string;
+  name: string;
+  permissions?: string[];
+}
+
 export interface Household {
   id: string;
   /** The area the household is registered in. Its API routes use it. */
