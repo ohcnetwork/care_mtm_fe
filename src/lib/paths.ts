@@ -11,6 +11,7 @@ export function makePaths(facilityId: string) {
   const patients = `/facility/${facilityId}/patient`;
   return {
     households: () => base,
+    people: () => `/facility/${facilityId}/mtm/people`,
     household: (areaId: string, householdId: string) =>
       `${base}/${areaId}/${householdId}`,
     addPerson: (areaId: string, householdId: string) =>

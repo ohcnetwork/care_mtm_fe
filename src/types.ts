@@ -139,3 +139,43 @@ export interface QuestionnaireSummary {
   slug: string;
   title: string;
 }
+
+/** A person whose primary facility is the HSC, from care_tn's people list. */
+export interface PersonLink {
+  id: string;
+  patient: {
+    id: string;
+    name: string;
+    gender: string;
+    year_of_birth: number | null;
+  };
+  facility: string;
+  /** Tag names. */
+  tags: string[];
+}
+
+export interface TagOption {
+  id: string;
+  display: string;
+  /** A group: its children are the tags staff pick. */
+  has_children?: boolean;
+  parent?: { id: string; display: string };
+}
+
+export type PeopleOrdering = "-modified_date" | "-created_date";
+
+export interface IdentifierConfig {
+  id: string;
+  config: { system: string; display: string };
+}
+
+export interface PeopleFilters {
+  name?: string;
+  /** Searched together: an identifier config id and its value. */
+  identifierConfig?: string;
+  identifier?: string;
+  /** Tag ids. */
+  tags: string[];
+  tagsBehavior: "any" | "all";
+  ordering: PeopleOrdering;
+}

@@ -11,6 +11,7 @@ import { useCurrentUser } from "@/hooks/useCurrentUser";
 import type {
   HouseholdWrite,
   PdsHouseholdImport,
+  PeopleFilters,
   PersonCreate,
   VisitStatus,
 } from "@/types";
@@ -224,5 +225,66 @@ export function usePatientForms(
     },
     enabled: enabled && !!facilityId,
     placeholderData: keepPreviousData,
+  });
+}
+
+/** One page of a facility's people. */
+export function usePeople(
+  facilityId: string,
+  filters: PeopleFilters,
+  page: number,
+) {
+  return useQuery({
+    queryKey: key("people", facilityId, filters, page),
+    // As Care FE's query.debounced: each keystroke changes the key, which
+    // cancels the waiting request, so only the last search is sent.
+    queryFn: async ({ signal }) => {
+      if (filters.name || filters.identifier) {
+        await wait(SEARCH_DEBOUNCE_MS, signal);
+      }
+      return API.people(
+        facilityId,
+        {
+          ...filters,
+          limit: PAGE_SIZE,
+          offset: (page - 1) * PAGE_SIZE,
+        },
+        signal,
+      );
+    },
+    // Keep the current page on screen while the next one loads.
+    placeholderData: keepPreviousData,
+    retry,
+  });
+}
+
+/** Care FE's tag search: debounced, cancelled by the next keystroke. */
+export function usePatientTags(
+  facilityId: string,
+  { search, parent }: { search?: string; parent?: string },
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: key("patient-tags", facilityId, search, parent),
+    queryFn: async ({ signal }) => {
+      if (search) await wait(SEARCH_DEBOUNCE_MS, signal);
+      return API.patientTags(
+        facilityId,
+        { display: search, parent },
+        { signal },
+      );
+    },
+    enabled: enabled && !!facilityId,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** Care's identifier configs, which rarely change: fetched once a session. */
+export function useIdentifierConfigs() {
+  return useQuery({
+    queryKey: key("identifier-configs"),
+    queryFn: () => API.identifierConfigs(),
+    staleTime: Infinity,
+    retry,
   });
 }
