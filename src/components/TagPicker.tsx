@@ -1,5 +1,5 @@
 import { useParams } from "@tanstack/react-router";
-import { Check, ChevronRight, Component, Search } from "lucide-react";
+import { Check, ChevronRight, Clock, Component, Search } from "lucide-react";
 import { type ReactElement, useState } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -24,8 +24,9 @@ import {
 import { Skeleton } from "@/components/ui/care/skeleton";
 import { useIsMobile } from "@/components/ui/care/use-mobile";
 import { usePatientTags } from "@/hooks/queries";
+import { configuredTagColor, isTagExpired, tagLabel } from "@/lib/tags";
 import { cn } from "@/lib/utils";
-import type { TagOption } from "@/types";
+import type { TagConfig, TagOption } from "@/types";
 
 import { ErrorNotice } from "./ErrorNotice";
 
@@ -45,41 +46,84 @@ const COLOR_PALETTE = [
   "bg-violet-500",
 ] as const;
 
-/**
- * A tag keeps its colour wherever it shows: picker, chip and list. Keyed by
- * name, because the people list returns tag names only.
- */
-function tagColor(name: string) {
+/** A palette hue for a tag with no colour set in Care, the same everywhere. */
+function paletteColor(name: string) {
   let hash = 0;
   for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) | 0;
   return COLOR_PALETTE[Math.abs(hash) % COLOR_PALETTE.length];
 }
 
+/**
+ * A tag's colour dot: the colour an admin set in Care, or else a palette hue
+ * from its name, so a tag keeps its colour in the picker, chip and lists.
+ */
 export function TagDot({
-  name,
+  tag,
   className,
 }: {
-  name: string;
+  tag: Pick<TagConfig, "display" | "metadata">;
   className?: string;
 }) {
+  const color = configuredTagColor(tag);
   return (
     <span
       aria-hidden="true"
       className={cn(
         "size-2.5 shrink-0 rounded-full",
-        tagColor(name),
+        !color && paletteColor(tag.display),
         className,
       )}
+      style={color ? { backgroundColor: color } : undefined}
     />
   );
 }
 
-/** A tag on a person: a white badge with the tag's colour dot. */
-export function TagBadge({ name }: { name: string }) {
+/**
+ * A tag on a person: a white badge with the tag's colour dot and its name
+ * inside its groups. A tag set with an expiry shows the date; once it has
+ * expired it is struck through, as in Care FE.
+ */
+export function TagBadge({ tag }: { tag: TagConfig }) {
+  const { t, i18n } = useTranslation();
+  const expired = isTagExpired(tag);
+  const expiry = tag.expiry ? new Date(tag.expiry) : null;
+  const expiryText =
+    expiry &&
+    t(expired ? "mtm__tag_expired_at" : "mtm__tag_expires_at", {
+      date: expiry.toLocaleString(i18n.language, {
+        dateStyle: "medium",
+        timeStyle: "short",
+      }),
+    });
+  const title = [tag.description, expiryText].filter(Boolean).join("\n");
+
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2 py-0.5 text-xs font-medium text-foreground">
-      <TagDot name={name} className="size-2" />
-      {name}
+    <span
+      title={title || undefined}
+      className={cn(
+        "inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-2 py-0.5 text-xs font-medium text-foreground",
+        expired && "opacity-60",
+      )}
+    >
+      <TagDot tag={tag} className="size-2" />
+      <span className={cn(expired && "line-through")}>{tagLabel(tag)}</span>
+      {expiry && (
+        <>
+          <span
+            aria-hidden="true"
+            className="inline-flex items-center gap-0.5 font-normal text-muted-foreground"
+          >
+            <Clock className="size-3" />
+            {expired
+              ? t("mtm__tag_expired")
+              : expiry.toLocaleDateString(i18n.language, {
+                  day: "numeric",
+                  month: "short",
+                })}
+          </span>
+          <span className="sr-only">{expiryText}</span>
+        </>
+      )}
     </span>
   );
 }
@@ -89,14 +133,14 @@ export function TagBadges({
   tags,
   className,
 }: {
-  tags: string[];
+  tags: TagConfig[];
   className?: string;
 }) {
   if (tags.length === 0) return null;
   return (
     <div className={className}>
       {tags.map((tag) => (
-        <TagBadge key={tag} name={tag} />
+        <TagBadge key={tag.id} tag={tag} />
       ))}
     </div>
   );
@@ -133,7 +177,7 @@ function TagRow({
       >
         {checked && <Check className="size-3" />}
       </span>
-      <TagDot name={tag.display} />
+      <TagDot tag={tag} />
       <span className="flex-1 truncate">
         {showParent && tag.parent && (
           <span className="text-muted-foreground">{tag.parent.display}: </span>
@@ -176,7 +220,7 @@ function TagGroup({
           className="size-4 text-muted-foreground"
           aria-hidden="true"
         />
-        <TagDot name={group.display} />
+        <TagDot tag={group} />
         <span className="flex-1 truncate">{group.display}</span>
         <span className="rounded-md bg-muted-background px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
           {t("mtm__tag_group")}

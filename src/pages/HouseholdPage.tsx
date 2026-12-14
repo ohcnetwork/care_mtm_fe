@@ -54,6 +54,7 @@ import { householdAccess } from "@/lib/area";
 import { formatPoint, mapsLink } from "@/lib/geo";
 import { usePaths } from "@/lib/paths";
 import { ageFromYear, displayCase } from "@/lib/person";
+import { personTags } from "@/lib/tags";
 import { statusFromTags, tagsForStatus } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import type { Household, HouseholdMember, HouseholdWrite } from "@/types";
@@ -517,7 +518,7 @@ function MemberRow({
         </span>
         <span className="text-sm text-muted-foreground">{details}</span>
         <TagBadges
-          tags={member.tags ?? []}
+          tags={personTags(member)}
           className="mt-0.5 flex flex-wrap gap-1"
         />
       </span>

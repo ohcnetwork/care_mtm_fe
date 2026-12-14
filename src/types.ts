@@ -99,16 +99,13 @@ export type PdsHouseholdImport = Omit<HouseholdWrite, "tags"> & {
   member_details?: (PdsMemberDetails & { index: number })[];
 };
 
-export interface HouseholdMember {
+export interface HouseholdMember extends PersonTags {
   id: string;
   name: string;
   gender: string;
   year_of_birth: number | null;
   relationship?: string | null;
   name_tamil?: string | null;
-  /** Tag names. Household member lists include them; older care_tn
-   * versions leave them out. */
-  tags?: string[];
 }
 
 export interface Person extends HouseholdMember {
@@ -144,7 +141,7 @@ export interface QuestionnaireSummary {
 }
 
 /** A person whose primary facility is the HSC, from care_tn's people list. */
-export interface PersonLink {
+export interface PersonLink extends PersonTags {
   id: string;
   patient: {
     id: string;
@@ -153,16 +150,39 @@ export interface PersonLink {
     year_of_birth: number | null;
   };
   facility: string;
-  /** Tag names. */
-  tags: string[];
 }
 
-export interface TagOption {
+/** A person's tags as Care's patient API renders them. Older care_tn
+ * versions leave them out, and then a person shows no tags. */
+export interface PersonTags {
+  instance_tags?: TagConfig[];
+  /** Tags of the household's facility, or of the person's primary facility. */
+  facility_tags?: TagConfig[];
+}
+
+/** The parent chain Care sends with a tag: `{}` or absent at the top. */
+export interface TagParent {
+  id?: string;
+  display?: string;
+  parent?: TagParent | null;
+}
+
+/** A Care tag config, from Care's tag config API or set on a person. */
+export interface TagConfig {
   id: string;
   display: string;
+  description?: string | null;
+  /** `color` is the colour an admin set in Care, as a hex string. */
+  metadata?: { color?: string | null; icon?: string | null } | null;
+  parent?: TagParent | null;
+  /** On a tag set on a person: when it stops applying. */
+  expiry?: string;
+  expired?: boolean;
+}
+
+export interface TagOption extends TagConfig {
   /** A group: its children are the tags staff pick. */
   has_children?: boolean;
-  parent?: { id: string; display: string };
 }
 
 export type PeopleOrdering = "-modified_date" | "-created_date";
