@@ -84,6 +84,24 @@ export function TagBadge({ name }: { name: string }) {
   );
 }
 
+/** A person's tags as badges, or nothing when they have none. */
+export function TagBadges({
+  tags,
+  className,
+}: {
+  tags: string[];
+  className?: string;
+}) {
+  if (tags.length === 0) return null;
+  return (
+    <div className={className}>
+      {tags.map((tag) => (
+        <TagBadge key={tag} name={tag} />
+      ))}
+    </div>
+  );
+}
+
 function TagRow({
   tag,
   checked,

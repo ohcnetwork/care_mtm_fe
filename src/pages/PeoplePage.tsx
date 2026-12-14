@@ -15,7 +15,7 @@ import { ErrorNotice } from "@/components/ErrorNotice";
 import { FormsDialog } from "@/components/FormsDialog";
 import { ListFooter } from "@/components/Pagination";
 import { Screen } from "@/components/Screen";
-import { TagBadge, TagDot, TagPicker } from "@/components/TagPicker";
+import { TagBadges, TagDot, TagPicker } from "@/components/TagPicker";
 import { PeopleRowsSkeleton } from "@/components/Skeletons";
 import { Badge } from "@/components/ui/basics";
 import { Button } from "@/components/ui/button";
@@ -68,23 +68,6 @@ function searchFilters(
   const phone = configId(PHONE_SYSTEM);
   if (phone && mobile) return { identifierConfig: phone, identifier: mobile };
   return { name: query };
-}
-
-function TagBadges({
-  tags,
-  className,
-}: {
-  tags: string[];
-  className?: string;
-}) {
-  if (tags.length === 0) return null;
-  return (
-    <div className={className}>
-      {tags.map((tag) => (
-        <TagBadge key={tag} name={tag} />
-      ))}
-    </div>
-  );
 }
 
 function PersonRow({ person }: { person: PersonLink }) {

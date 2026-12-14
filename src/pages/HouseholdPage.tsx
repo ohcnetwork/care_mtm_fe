@@ -22,6 +22,7 @@ import {
 } from "@/components/Skeletons";
 import { Screen } from "@/components/Screen";
 import { StatusIcon } from "@/components/StatusIcon";
+import { TagBadges } from "@/components/TagPicker";
 import {
   Badge,
   Card,
@@ -515,6 +516,10 @@ function MemberRow({
           )}
         </span>
         <span className="text-sm text-muted-foreground">{details}</span>
+        <TagBadges
+          tags={member.tags ?? []}
+          className="mt-0.5 flex flex-wrap gap-1"
+        />
       </span>
       <FormsDialog
         patientId={member.id}

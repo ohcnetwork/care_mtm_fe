@@ -106,6 +106,9 @@ export interface HouseholdMember {
   year_of_birth: number | null;
   relationship?: string | null;
   name_tamil?: string | null;
+  /** Tag names. Household member lists include them; older care_tn
+   * versions leave them out. */
+  tags?: string[];
 }
 
 export interface Person extends HouseholdMember {
