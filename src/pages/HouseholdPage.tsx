@@ -44,6 +44,7 @@ import { Segmented } from "@/components/ui/segmented";
 import {
   useArea,
   useHousehold,
+  useHouseholdFacility,
   useImportPdsHousehold,
   useMembers,
   useUpdateHousehold,
@@ -710,13 +711,19 @@ export default function HouseholdPage({
   const paths = usePaths();
   const { t } = useTranslation();
   const user = useCurrentUser();
-  // Access is granted on the household's area, so read its permissions.
+  // Access is granted on the household's area or its facility, so read the
+  // user's permissions in both.
   const area = useArea(areaId);
   const household = useHousehold(areaId, householdId);
+  const facility = useHouseholdFacility(household.data);
   const members = useMembers(areaId, householdId);
   const update = useUpdateHousehold(areaId, householdId);
   const location = useLocationReader();
-  const { canManage, canLookupPds } = householdAccess(area.data, user);
+  const { canManage, canLookupPds } = householdAccess(
+    area.data,
+    user,
+    facility.data,
+  );
   const busy = update.isPending || location.isReading;
 
   return (
@@ -740,7 +747,9 @@ export default function HouseholdPage({
         // A phone keeps one column: address, location, then members.
         <div className="flex flex-col gap-4 @container">
           <HouseholdHeader household={household.data} members={members} />
-          {area.data && !canManage && <Notice>{t("mtm__view_only")}</Notice>}
+          {area.data && !facility.isLoading && !canManage && (
+            <Notice>{t("mtm__view_only")}</Notice>
+          )}
           <div className="flex flex-col gap-4 @4xl:flex-row @4xl:items-start">
             <div className="flex min-w-0 flex-col gap-4 @4xl:flex-1">
               <AddressCard

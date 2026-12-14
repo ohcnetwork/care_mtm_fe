@@ -22,6 +22,7 @@ import {
   useCreateMember,
   useFindPeople,
   useHousehold,
+  useHouseholdFacility,
   useMembers,
 } from "@/hooks/queries";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
@@ -409,7 +410,8 @@ export default function AddPersonPage({
   const add = useAddMember(areaId, householdId);
   const create = useCreateMember(areaId, householdId);
   const [mode, setMode] = useState<Mode>("find");
-  const { canManage } = householdAccess(area.data, user);
+  const facility = useHouseholdFacility(household.data);
+  const { canManage } = householdAccess(area.data, user, facility.data);
   const registrationError =
     create.error instanceof LinkFailedError ? create.error : null;
   const back = paths.household(areaId, householdId);
@@ -431,7 +433,7 @@ export default function AddPersonPage({
       subtitle={household.data?.address}
       back={{ to: back, label: t("mtm__household_title") }}
     >
-      {(area.isLoading || household.isLoading) && (
+      {(area.isLoading || household.isLoading || facility.isLoading) && (
         <Spinner label={t("mtm__loading")} />
       )}
       {area.error && (
@@ -444,7 +446,7 @@ export default function AddPersonPage({
           forbidden={t("mtm__no_access_household")}
         />
       )}
-      {area.data && household.data && !canManage && (
+      {area.data && household.data && !facility.isLoading && !canManage && (
         <Notice tone="warn" title={t("mtm__no_access_title")}>
           {t("mtm__no_manage_area")}
         </Notice>

@@ -1,6 +1,7 @@
 import { CORE_API, HOUSEHOLD_API } from "@/config";
 import type {
   Area,
+  FacilityAccess,
   FacilityHouseholdStats,
   Household,
   HouseholdMember,
@@ -165,6 +166,9 @@ const households = (areaId: string) =>
 export const API = {
   area: (areaId: string) =>
     request<Area>(`${CORE_API}/organization/${areaId}/`),
+
+  facility: (facilityId: string) =>
+    request<FacilityAccess>(`${CORE_API}/facility/${facilityId}/`),
 
   /** The households linked to a facility, across every area. */
   facilityHouseholds: (

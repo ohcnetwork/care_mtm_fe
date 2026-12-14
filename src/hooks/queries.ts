@@ -5,10 +5,12 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useParams } from "@tanstack/react-router";
 
 import { PAGE_SIZE, PLUGIN_SLUG } from "@/config";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import type {
+  Household,
   HouseholdWrite,
   PdsHouseholdImport,
   PeopleFilters,
@@ -45,6 +47,32 @@ export function useArea(areaId: string) {
     queryFn: () => API.area(areaId),
     retry,
   });
+}
+
+/**
+ * The household's facility, with the user's permissions in it, when the page
+ * is inside that facility: care_tn lets a role there act on the household.
+ * Nothing for a household of another facility or of none.
+ */
+export function useHouseholdFacility(
+  household: Pick<Household, "facility"> | undefined,
+) {
+  const { facilityId = "" } = useParams({ strict: false }) as {
+    facilityId?: string;
+  };
+  const inFacility = !!facilityId && household?.facility === facilityId;
+  const facility = useQuery({
+    queryKey: key("facility", facilityId),
+    queryFn: () => API.facility(facilityId),
+    enabled: inFacility,
+    staleTime: 60_000,
+    retry,
+  });
+  return {
+    // A cached facility stays readable after the query is disabled.
+    data: inFacility ? facility.data : undefined,
+    isLoading: inFacility && facility.isLoading,
+  };
 }
 
 /** The households of a facility, a page at a time. */
