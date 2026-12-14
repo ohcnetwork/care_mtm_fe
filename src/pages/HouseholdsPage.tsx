@@ -1,6 +1,5 @@
-import { useQueryClient } from "@tanstack/react-query";
 import { CreditCard, FolderOpen, MapPin, Search, X } from "lucide-react";
-import { useId, useState } from "react";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AppLink } from "@/components/AppLink";
@@ -8,7 +7,8 @@ import { ErrorNotice } from "@/components/ErrorNotice";
 import { ListFooter } from "@/components/Pagination";
 import { Screen } from "@/components/Screen";
 import { StatusIcon } from "@/components/StatusIcon";
-import { Badge, Spinner } from "@/components/ui/basics";
+import { HouseholdCardsSkeleton } from "@/components/Skeletons";
+import { Badge } from "@/components/ui/basics";
 import { Button, buttonClass } from "@/components/ui/button";
 import {
   InputGroup,
@@ -19,12 +19,12 @@ import {
 import { Card } from "@/components/ui/care/card";
 import { Frame, FrameHeader } from "@/components/ui/care/frame";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/care/tabs";
-import { PAGE_SIZE, PLUGIN_SLUG } from "@/config";
+import { PAGE_SIZE } from "@/config";
 import {
   useFacilityHouseholdStats,
   useFacilityHouseholds,
 } from "@/hooks/queries";
-import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { readPage, useUrlParams } from "@/hooks/useUrlParams";
 import { mapsLink } from "@/lib/geo";
 import { usePaths } from "@/lib/paths";
 import { displayCase } from "@/lib/person";
@@ -38,11 +38,6 @@ interface ListFilters {
   page: number;
 }
 
-const DEFAULT_FILTERS: ListFilters = {
-  visitStatus: "all",
-  address: "",
-  page: 1,
-};
 const FILTERS: Filter[] = ["all", "not_visited", "not_verified", "verified"];
 
 /** A full 12-digit number is a smart card; anything else searches addresses. */
@@ -124,25 +119,30 @@ function HouseholdCard({ household }: { household: Household }) {
 /** The households of the facility in the URL: the app's only list. */
 export default function HouseholdsPage({ facilityId }: { facilityId: string }) {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const username = useCurrentUser()?.username;
   const searchId = useId();
-  const filtersKey = [
-    PLUGIN_SLUG,
-    "household-list-filters",
-    username,
-    facilityId,
-  ];
-  const [filters, setFilters] = useState<ListFilters>(() => ({
-    ...DEFAULT_FILTERS,
-    ...queryClient.getQueryData<Partial<ListFilters>>(filtersKey),
-  }));
-  const applyFilters = (changes: Partial<ListFilters>) => {
-    // A new search or filter starts again from the first page.
+  // In the URL, as Care FE's lists: ?status=verified&search=…&page=2.
+  const { params, setParams } = useUrlParams();
+  const filters: ListFilters = {
+    visitStatus: FILTERS.includes(params.status as Filter)
+      ? (params.status as Filter)
+      : "all",
+    address: params.search ?? "",
+    page: readPage(params.page),
+  };
+  const applyFilters = (
+    changes: Partial<ListFilters>,
+    options?: { replace?: boolean },
+  ) => {
     const next = { ...filters, page: 1, ...changes };
-    setFilters(next);
-    // Keep the filters when staff open a household and come back.
-    if (username) queryClient.setQueryData(filtersKey, next);
+    // A new search or filter starts again from the first page.
+    setParams(
+      {
+        status: next.visitStatus === "all" ? undefined : next.visitStatus,
+        search: next.address,
+        page: next.page > 1 ? next.page : undefined,
+      },
+      options,
+    );
   };
 
   const households = useFacilityHouseholds(
@@ -191,7 +191,11 @@ export default function HouseholdsPage({ facilityId }: { facilityId: string }) {
                 className="[&::-webkit-search-cancel-button]:appearance-none"
                 value={filters.address}
                 onChange={(event) =>
-                  applyFilters({ address: event.target.value })
+                  applyFilters(
+                    { address: event.target.value },
+                    // Typing does not add a history entry per keystroke.
+                    { replace: true },
+                  )
                 }
               />
               {filters.address && (
@@ -237,7 +241,7 @@ export default function HouseholdsPage({ facilityId }: { facilityId: string }) {
           </Tabs>
         </FrameHeader>
 
-        {households.isLoading && <Spinner label={t("mtm__loading")} />}
+        {households.isLoading && <HouseholdCardsSkeleton />}
         {households.error && (
           <ErrorNotice
             error={households.error}
@@ -272,7 +276,7 @@ export default function HouseholdsPage({ facilityId }: { facilityId: string }) {
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    applyFilters(DEFAULT_FILTERS);
+                    applyFilters({ visitStatus: "all", address: "" });
                   }}
                 >
                   {t("mtm__household_filters_reset")}

@@ -1,3 +1,4 @@
+import { useRouter } from "@tanstack/react-router";
 import { ChevronLeft } from "lucide-react";
 import type { ReactNode } from "react";
 
@@ -30,6 +31,7 @@ export function Screen({
   className?: string;
   children: ReactNode;
 }) {
+  const router = useRouter();
   return (
     <Page>
       <div
@@ -44,6 +46,19 @@ export function Screen({
             {back && (
               <AppLink
                 to={back.to}
+                onClick={(event) => {
+                  // As Care FE's goBack: back in history keeps the list's
+                  // search, filters and page; the link is the fallback.
+                  if (
+                    router.history.canGoBack() &&
+                    !event.metaKey &&
+                    !event.ctrlKey &&
+                    !event.shiftKey
+                  ) {
+                    event.preventDefault();
+                    router.history.back();
+                  }
+                }}
                 className="-ml-2 inline-flex min-h-11 items-center gap-1.5 self-start rounded-md px-2 text-sm font-semibold text-foreground hover:bg-muted-background focus-visible:outline-2 focus-visible:outline-ring"
               >
                 <ChevronLeft className="size-4" aria-hidden="true" />

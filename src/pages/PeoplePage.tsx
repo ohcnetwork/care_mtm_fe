@@ -1,4 +1,3 @@
-import { useQueryClient } from "@tanstack/react-query";
 import {
   ChevronDown,
   ClipboardPen,
@@ -8,7 +7,7 @@ import {
   Users,
   X,
 } from "lucide-react";
-import { useId, useState } from "react";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
 import { AppLink } from "@/components/AppLink";
@@ -17,7 +16,8 @@ import { FormsDialog } from "@/components/FormsDialog";
 import { ListFooter } from "@/components/Pagination";
 import { Screen } from "@/components/Screen";
 import { TagBadge, TagDot, TagPicker } from "@/components/TagPicker";
-import { Badge, Spinner } from "@/components/ui/basics";
+import { PeopleRowsSkeleton } from "@/components/Skeletons";
+import { Badge } from "@/components/ui/basics";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/care/card";
 import { Avatar } from "@/components/ui/care/person-avatar";
@@ -28,14 +28,9 @@ import {
   InputGroupInput,
 } from "@/components/ui/care/input-group";
 import { Frame, FrameHeader } from "@/components/ui/care/frame";
-import {
-  PAGE_SIZE,
-  PHONE_SYSTEM,
-  PLUGIN_SLUG,
-  SMART_CARD_SYSTEM,
-} from "@/config";
-import { useIdentifierConfigs, usePeople } from "@/hooks/queries";
-import { useCurrentUser } from "@/hooks/useCurrentUser";
+import { PAGE_SIZE, PHONE_SYSTEM, SMART_CARD_SYSTEM } from "@/config";
+import { useIdentifierConfigs, usePeople, useTagsByIds } from "@/hooks/queries";
+import { readPage, useUrlParams } from "@/hooks/useUrlParams";
 import { usePaths } from "@/lib/paths";
 import { ageFromYear, displayCase, toIndianMobile } from "@/lib/person";
 import type {
@@ -51,13 +46,6 @@ interface ListState {
   tagsBehavior: "any" | "all";
   page: number;
 }
-
-const DEFAULT_STATE: ListState = {
-  search: "",
-  tags: [],
-  tagsBehavior: "any",
-  page: 1,
-};
 
 /**
  * A smart card number (12 digits) or a mobile number searches that Care
@@ -235,18 +223,37 @@ function TagChip({
 
 export default function PeoplePage({ facilityId }: { facilityId: string }) {
   const { t } = useTranslation();
-  const queryClient = useQueryClient();
-  const username = useCurrentUser()?.username;
-  const stateKey = [PLUGIN_SLUG, "people-list-state", username, facilityId];
-  const [state, setState] = useState<ListState>(
-    () => queryClient.getQueryData<ListState>(stateKey) ?? DEFAULT_STATE,
-  );
-  const update = (next: Partial<ListState>) => {
-    // A new filter or sort starts again from the first page.
-    const merged = { ...state, page: 1, ...next };
-    setState(merged);
-    // Keep the list as it was when staff open a person and come back.
-    if (username) queryClient.setQueryData(stateKey, merged);
+  // In the URL, as Care FE's lists: ?search=…&tags=id1,id2&tags_behavior=all&page=2.
+  const { params, setParams } = useUrlParams();
+  const tagIds = params.tags ? params.tags.split(",").filter(Boolean) : [];
+  const tagQueries = useTagsByIds(tagIds);
+  const state: ListState = {
+    search: params.search ?? "",
+    // The URL holds tag ids; their names load for the chip and the picker.
+    tags: tagIds.map(
+      (id, index) => tagQueries[index]?.data ?? { id, display: "" },
+    ),
+    tagsBehavior: params.tags_behavior === "all" ? "all" : "any",
+    page: readPage(params.page),
+  };
+  const update = (
+    changes: Partial<ListState>,
+    options?: { replace?: boolean },
+  ) => {
+    const next = { ...state, page: 1, ...changes };
+    // A new search or filter starts again from the first page.
+    setParams(
+      {
+        search: next.search,
+        tags: next.tags.map((tag) => tag.id).join(","),
+        tags_behavior:
+          next.tags.length > 1 && next.tagsBehavior === "all"
+            ? "all"
+            : undefined,
+        page: next.page > 1 ? next.page : undefined,
+      },
+      options,
+    );
   };
 
   const searchId = useId();
@@ -295,7 +302,10 @@ export default function PeoplePage({ facilityId }: { facilityId: string }) {
                 placeholder={t("mtm__people_search_placeholder")}
                 className="[&::-webkit-search-cancel-button]:appearance-none"
                 value={state.search}
-                onChange={(event) => update({ search: event.target.value })}
+                onChange={(event) =>
+                  // Typing does not add a history entry per keystroke.
+                  update({ search: event.target.value }, { replace: true })
+                }
               />
               {state.search && (
                 <InputGroupAddon align="inline-end">
@@ -323,7 +333,7 @@ export default function PeoplePage({ facilityId }: { facilityId: string }) {
           {state.tags.length > 0 && <TagChip state={state} onChange={update} />}
         </FrameHeader>
 
-        {people.isLoading && <Spinner label={t("mtm__loading")} />}
+        {people.isLoading && <PeopleRowsSkeleton />}
         {people.error && (
           <ErrorNotice error={people.error} onRetry={() => people.refetch()} />
         )}

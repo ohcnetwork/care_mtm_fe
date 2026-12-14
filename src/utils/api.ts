@@ -293,6 +293,9 @@ export const API = {
       { status: "active", limit: 50 },
     ),
 
+  /** One tag, to name a tag id read from the URL. */
+  tag: (id: string) => request<TagOption>(`${CORE_API}/tag_config/${id}/`),
+
   /** Active patient tags of this facility and the instance, as Care FE's tag filter lists them. */
   patientTags: (
     facilityId: string,
