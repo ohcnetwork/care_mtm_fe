@@ -22,6 +22,7 @@ import {
 } from "@/components/Skeletons";
 import { Screen } from "@/components/Screen";
 import { StatusIcon } from "@/components/StatusIcon";
+import { TagBadges } from "@/components/TagPicker";
 import {
   Badge,
   Card,
@@ -53,6 +54,7 @@ import { householdAccess } from "@/lib/area";
 import { formatPoint, mapsLink } from "@/lib/geo";
 import { usePaths } from "@/lib/paths";
 import { ageFromYear, displayCase } from "@/lib/person";
+import { personTags } from "@/lib/tags";
 import { statusFromTags, tagsForStatus } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import type { Household, HouseholdMember, HouseholdWrite } from "@/types";
@@ -515,6 +517,10 @@ function MemberRow({
           )}
         </span>
         <span className="text-sm text-muted-foreground">{details}</span>
+        <TagBadges
+          tags={personTags(member)}
+          className="mt-0.5 flex flex-wrap gap-1"
+        />
       </span>
       <FormsDialog
         patientId={member.id}

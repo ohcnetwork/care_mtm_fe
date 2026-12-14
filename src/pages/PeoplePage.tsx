@@ -15,7 +15,7 @@ import { ErrorNotice } from "@/components/ErrorNotice";
 import { FormsDialog } from "@/components/FormsDialog";
 import { ListFooter } from "@/components/Pagination";
 import { Screen } from "@/components/Screen";
-import { TagBadge, TagDot, TagPicker } from "@/components/TagPicker";
+import { TagBadges, TagDot, TagPicker } from "@/components/TagPicker";
 import { PeopleRowsSkeleton } from "@/components/Skeletons";
 import { Badge } from "@/components/ui/basics";
 import { Button } from "@/components/ui/button";
@@ -33,6 +33,7 @@ import { useIdentifierConfigs, usePeople, useTagsByIds } from "@/hooks/queries";
 import { readPage, useUrlParams } from "@/hooks/useUrlParams";
 import { usePaths } from "@/lib/paths";
 import { ageFromYear, displayCase, toIndianMobile } from "@/lib/person";
+import { personTags } from "@/lib/tags";
 import type {
   IdentifierConfig,
   PeopleFilters,
@@ -70,28 +71,12 @@ function searchFilters(
   return { name: query };
 }
 
-function TagBadges({
-  tags,
-  className,
-}: {
-  tags: string[];
-  className?: string;
-}) {
-  if (tags.length === 0) return null;
-  return (
-    <div className={className}>
-      {tags.map((tag) => (
-        <TagBadge key={tag} name={tag} />
-      ))}
-    </div>
-  );
-}
-
 function PersonRow({ person }: { person: PersonLink }) {
   const { t } = useTranslation();
   const paths = usePaths();
   const name = displayCase(person.patient.name);
   const age = ageFromYear(person.patient.year_of_birth);
+  const tags = personTags(person);
   const details = [
     age === null ? null : t("mtm__age_short", { count: age }),
     t(`mtm__gender_${person.patient.gender}`, {
@@ -119,7 +104,7 @@ function PersonRow({ person }: { person: PersonLink }) {
             {details}
           </span>
           <TagBadges
-            tags={person.tags}
+            tags={tags}
             className="mt-0.5 flex flex-wrap gap-1 @3xl:hidden"
           />
         </span>
@@ -128,8 +113,8 @@ function PersonRow({ person }: { person: PersonLink }) {
         {details}
       </span>
       <div className="hidden @3xl:block">
-        {person.tags.length > 0 ? (
-          <TagBadges tags={person.tags} className="flex flex-wrap gap-1" />
+        {tags.length > 0 ? (
+          <TagBadges tags={tags} className="flex flex-wrap gap-1" />
         ) : (
           <span className="text-sm text-soft-foreground">—</span>
         )}
@@ -192,7 +177,7 @@ function TagChip({
               {tags.slice(0, 3).map((tag, index) => (
                 <TagDot
                   key={tag.id}
-                  name={tag.display}
+                  tag={tag}
                   className={
                     index > 0
                       ? "-ml-1 ring-1 ring-background"
