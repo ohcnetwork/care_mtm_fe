@@ -14,7 +14,7 @@ import { useTranslation } from "react-i18next";
 import { AppLink } from "@/components/AppLink";
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { FormsDialog } from "@/components/FormsDialog";
-import { Pagination } from "@/components/Pagination";
+import { ListFooter } from "@/components/Pagination";
 import { Screen } from "@/components/Screen";
 import { TagBadge, TagDot, TagPicker } from "@/components/TagPicker";
 import { Badge, Spinner } from "@/components/ui/basics";
@@ -27,7 +27,7 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/care/input-group";
-import { Frame, FrameFooter, FrameHeader } from "@/components/ui/care/frame";
+import { Frame, FrameHeader } from "@/components/ui/care/frame";
 import {
   PAGE_SIZE,
   PHONE_SYSTEM,
@@ -384,15 +384,14 @@ export default function PeoplePage({ facilityId }: { facilityId: string }) {
           </div>
         )}
 
-        {total !== undefined && total > PAGE_SIZE && (
-          <FrameFooter className="flex-row items-center justify-center">
-            <Pagination
-              page={state.page}
-              pageSize={PAGE_SIZE}
-              total={total}
-              onChange={(page) => update({ page })}
-            />
-          </FrameFooter>
+        {total !== undefined && (
+          <ListFooter
+            page={state.page}
+            pageSize={PAGE_SIZE}
+            total={total}
+            shown={rows.length}
+            onChange={(page) => update({ page })}
+          />
         )}
       </Frame>
     </Screen>

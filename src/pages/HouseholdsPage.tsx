@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { AppLink } from "@/components/AppLink";
 import { ErrorNotice } from "@/components/ErrorNotice";
-import { Pagination } from "@/components/Pagination";
+import { ListFooter } from "@/components/Pagination";
 import { Screen } from "@/components/Screen";
 import { StatusIcon } from "@/components/StatusIcon";
 import { Badge, Spinner } from "@/components/ui/basics";
@@ -17,7 +17,7 @@ import {
   InputGroupInput,
 } from "@/components/ui/care/input-group";
 import { Card } from "@/components/ui/care/card";
-import { Frame, FrameFooter, FrameHeader } from "@/components/ui/care/frame";
+import { Frame, FrameHeader } from "@/components/ui/care/frame";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/care/tabs";
 import { PAGE_SIZE, PLUGIN_SLUG } from "@/config";
 import {
@@ -297,15 +297,14 @@ export default function HouseholdsPage({ facilityId }: { facilityId: string }) {
           </div>
         )}
 
-        {total !== undefined && total > PAGE_SIZE && (
-          <FrameFooter className="flex-row items-center justify-center">
-            <Pagination
-              page={filters.page}
-              pageSize={PAGE_SIZE}
-              total={total}
-              onChange={(page) => applyFilters({ page })}
-            />
-          </FrameFooter>
+        {total !== undefined && (
+          <ListFooter
+            page={filters.page}
+            pageSize={PAGE_SIZE}
+            total={total}
+            shown={rows.length}
+            onChange={(page) => applyFilters({ page })}
+          />
         )}
       </Frame>
     </Screen>

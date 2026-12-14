@@ -190,5 +190,6 @@
   "mtm__no_people_search": "No one matches this search.",
   "mtm__no_people_title": "No people found",
   "mtm__tag_groups": "Tag Groups",
-  "mtm__tag_group": "Group"
+  "mtm__tag_group": "Group",
+  "mtm__showing_range": "Showing {{from}}–{{to}} of {{total}}"
 }
