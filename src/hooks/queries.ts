@@ -60,18 +60,20 @@ export function useHouseholdFacility(
   const { facilityId = "" } = useParams({ strict: false }) as {
     facilityId?: string;
   };
-  const inFacility = !!facilityId && household?.facility === facilityId;
+  // Fetched alongside the household rather than after it: every household
+  // page in a facility reads the same facility, so it is usually cached.
   const facility = useQuery({
     queryKey: key("facility", facilityId),
     queryFn: () => API.facility(facilityId),
-    enabled: inFacility,
+    enabled: !!facilityId,
     staleTime: 60_000,
     retry,
   });
+  // Its roles count only for a household of this facility.
+  const applies = !!facilityId && household?.facility === facilityId;
   return {
-    // A cached facility stays readable after the query is disabled.
-    data: inFacility ? facility.data : undefined,
-    isLoading: inFacility && facility.isLoading,
+    data: applies ? facility.data : undefined,
+    isLoading: applies && facility.isLoading,
   };
 }
 

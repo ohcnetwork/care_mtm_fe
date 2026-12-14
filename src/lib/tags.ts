@@ -24,7 +24,19 @@ export function configuredTagColor(
   return typeof color === "string" && color ? color : undefined;
 }
 
-export function isTagExpired(tag: TagConfig, now = Date.now()): boolean {
+/** When a tag set on a person stops applying; null without a readable date. */
+export function tagExpiry(tag: Pick<TagConfig, "expiry">): Date | null {
+  if (!tag.expiry) return null;
+  const date = new Date(tag.expiry);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+/** Care marks a tag expired when it renders it; past its expiry it is too. */
+export function isTagExpired(
+  tag: Pick<TagConfig, "expiry" | "expired">,
+  now = Date.now(),
+): boolean {
   if (tag.expired) return true;
-  return tag.expiry !== undefined && Date.parse(tag.expiry) <= now;
+  const expiry = tagExpiry(tag);
+  return expiry !== null && expiry.getTime() <= now;
 }
