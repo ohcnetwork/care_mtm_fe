@@ -28,3 +28,17 @@ export function parseAge(input: string): number | null {
   const age = Number(input.trim());
   return age >= 0 && age <= 120 ? age : null;
 }
+
+/**
+ * PDS sends names and addresses in capitals. Shows them in title case, as
+ * people write them. Text that already has lower case is left as typed.
+ */
+export function displayCase(text: string): string {
+  if (text !== text.toUpperCase()) return text;
+  return text
+    .toLowerCase()
+    .replace(
+      /(^|[\s,(./-])(\p{L})/gu,
+      (_, before, letter) => before + letter.toUpperCase(),
+    );
+}

@@ -1,6 +1,7 @@
 import { Search, UserRound } from "lucide-react";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { Screen } from "@/components/Screen";
@@ -26,7 +27,7 @@ import {
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useGo } from "@/hooks/useGo";
 import { householdAccess } from "@/lib/area";
-import { paths } from "@/lib/paths";
+import { usePaths } from "@/lib/paths";
 import { ageFromYear, parseAge, toIndianMobile } from "@/lib/person";
 import type { Gender } from "@/types";
 
@@ -399,6 +400,7 @@ export default function AddPersonPage({
   areaId: string;
   householdId: string;
 }) {
+  const paths = usePaths();
   const { t } = useTranslation();
   const go = useGo();
   const user = useCurrentUser();
@@ -407,7 +409,6 @@ export default function AddPersonPage({
   const add = useAddMember(areaId, householdId);
   const create = useCreateMember(areaId, householdId);
   const [mode, setMode] = useState<Mode>("find");
-  const [addedName, setAddedName] = useState("");
   const { canManage } = householdAccess(area.data, user);
   const registrationError =
     create.error instanceof LinkFailedError ? create.error : null;
@@ -417,15 +418,11 @@ export default function AddPersonPage({
     if (next === mode || add.isPending || create.isPending) return;
     add.reset();
     if (!registrationError) create.reset();
-    setAddedName("");
     setMode(next);
   };
   const onAdded = (name: string, keepAdding: boolean) => {
-    if (keepAdding) {
-      setAddedName(name);
-    } else {
-      done();
-    }
+    toast.success(t("mtm__person_added", { name }));
+    if (!keepAdding) done();
   };
 
   return (
@@ -444,7 +441,7 @@ export default function AddPersonPage({
         <ErrorNotice
           error={household.error}
           onRetry={() => household.refetch()}
-          forbidden={t("mtm__no_access_area")}
+          forbidden={t("mtm__no_access_household")}
         />
       )}
       {area.data && household.data && !canManage && (
@@ -460,18 +457,10 @@ export default function AddPersonPage({
             disabled={add.isPending || create.isPending}
             onChange={(value) => value && changeMode(value)}
             options={[
-              { value: "find", label: t("mtm__find_person"), tone: "neutral" },
-              { value: "new", label: t("mtm__new_person"), tone: "neutral" },
+              { value: "find", label: t("mtm__find_person") },
+              { value: "new", label: t("mtm__new_person") },
             ]}
           />
-          {addedName && !add.isPending && !create.isPending && (
-            <Notice tone="ok">
-              <p>{t("mtm__person_added", { name: addedName })}</p>
-              <Button variant="outline" className="mt-2" onClick={done}>
-                {t("mtm__done_adding_people")}
-              </Button>
-            </Notice>
-          )}
           {registrationError && (
             <Notice tone="warn" title={t("mtm__link_failed_title")}>
               <p>

@@ -21,6 +21,8 @@ export default defineConfig({
         "react-i18next": { requiredVersion: ">=15.0.0" },
         "@tanstack/react-query": { requiredVersion: "^5.0.0" },
         "@tanstack/react-router": { requiredVersion: "^1.0.0" },
+        // Toasts go through the host's sonner, so they show in Care's Toaster.
+        sonner: { requiredVersion: "^2.0.0" },
       },
     }),
     tailwindcss(),
@@ -39,7 +41,27 @@ export default defineConfig({
       output: { format: "esm" },
     },
   },
-  resolve: { alias: { "@": path.resolve(__dirname, "./src") } },
+  resolve: {
+    alias: [
+      { find: "@", replacement: path.resolve(__dirname, "./src") },
+      // These CommonJS shims require a private React that has no renderer in
+      // the host. Point them at ESM versions that use the shared React.
+      {
+        find: /^use-sync-external-store\/shim$/,
+        replacement: path.resolve(
+          __dirname,
+          "./src/lib/shims/use-sync-external-store-shim.ts",
+        ),
+      },
+      {
+        find: /^use-sync-external-store\/shim\/with-selector$/,
+        replacement: path.resolve(
+          __dirname,
+          "./src/lib/shims/use-sync-external-store-with-selector.ts",
+        ),
+      },
+    ],
+  },
   preview: {
     // The scaffold saves this workspace's port as PLUGIN_PORT. strictPort
     // makes a busy port fail instead of serving from a different one.

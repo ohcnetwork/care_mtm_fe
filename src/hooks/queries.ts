@@ -1,30 +1,37 @@
 import {
-  type QueryFunctionContext,
+  keepPreviousData,
   useInfiniteQuery,
   useMutation,
-  useQueries,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 
-import {
-  HOUSEHOLD_STATS_BATCH_SIZE,
-  MAX_CHILD_AREAS,
-  PAGE_SIZE,
-  PLUGIN_SLUG,
-} from "@/config";
+import { PAGE_SIZE, PLUGIN_SLUG } from "@/config";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import type {
-  HouseholdStats,
   HouseholdWrite,
   PdsHouseholdImport,
   PersonCreate,
   VisitStatus,
 } from "@/types";
-import { API, ApiError, isForbidden } from "@/utils/api";
+import { API, ApiError } from "@/utils/api";
 
 /** Every key starts with the plugin slug: the query cache is the host's. */
 const key = (...parts: unknown[]) => [PLUGIN_SLUG, ...parts];
+
+/** Care FE's search delay: a request starts only after typing pauses. */
+const SEARCH_DEBOUNCE_MS = 500;
+
+/** Waits, or rejects as soon as the query is cancelled by the next keystroke. */
+function wait(ms: number, signal: AbortSignal) {
+  return new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(resolve, ms);
+    signal.addEventListener("abort", () => {
+      clearTimeout(timer);
+      reject(signal.reason);
+    });
+  });
+}
 
 /** Do not retry what will not change: no access, not found, bad input. */
 const retry = (failures: number, error: Error) =>
@@ -39,83 +46,47 @@ export function useArea(areaId: string) {
   });
 }
 
-export function useChildAreas(areaId: string, enabled = true) {
-  return useQuery({
-    queryKey: key("child-areas", areaId),
-    queryFn: () => API.childAreas(areaId, MAX_CHILD_AREAS),
-    enabled,
-    retry,
-  });
-}
-
-export type AreaStatsState =
-  | { state: "ready"; counts: HouseholdStats }
-  | { state: "loading" | "denied" | "failed" };
-
-/** Requests the full subtree totals in one batch for a typical survey screen. */
-export function useAreaStats(
-  areaIds: string[],
-  enabled = true,
-): Record<string, AreaStatsState> {
-  const username = useCurrentUser()?.username;
-  const ids = Array.from(new Set(areaIds)).sort();
-  const batches: string[][] = [];
-  for (
-    let offset = 0;
-    offset < ids.length;
-    offset += HOUSEHOLD_STATS_BATCH_SIZE
-  ) {
-    batches.push(ids.slice(offset, offset + HOUSEHOLD_STATS_BATCH_SIZE));
-  }
-  const results = useQueries({
-    queries: batches.map((batch) => ({
-      queryKey: key("household-stats", username, batch),
-      queryFn: ({ signal }: QueryFunctionContext) =>
-        API.householdStats(batch, signal),
-      enabled,
-      staleTime: 30_000,
-      retry,
-    })),
-  });
-
-  const stats: Record<string, AreaStatsState> = {};
-  batches.forEach((batch, index) => {
-    const result = results[index];
-    const byId = new Map(
-      result.data?.results.map((counts) => [counts.organization, counts]),
-    );
-    for (const areaId of batch) {
-      const counts = byId.get(areaId);
-      if (counts) {
-        stats[areaId] = { state: "ready", counts };
-      } else if (result.data || isForbidden(result.error)) {
-        stats[areaId] = { state: "denied" };
-      } else {
-        stats[areaId] = { state: result.isError ? "failed" : "loading" };
-      }
-    }
-  });
-  return stats;
-}
-
-export function useHouseholds(
-  areaId: string,
-  filters: { address?: string; visit_status?: VisitStatus },
+/** The households of a facility, a page at a time. */
+export function useFacilityHouseholds(
+  facilityId: string,
+  filters: {
+    address?: string;
+    smart_card_number?: string;
+    visit_status?: VisitStatus;
+  },
 ) {
   const username = useCurrentUser()?.username;
   return useInfiniteQuery({
-    queryKey: key("households", areaId, username, filters),
-    queryFn: ({ pageParam, signal }) =>
-      API.households(
-        areaId,
+    queryKey: key("facility-households", facilityId, username, filters),
+    // As Care FE's query.debounced: each keystroke changes the key, which
+    // cancels the waiting request, so only the last search is sent.
+    queryFn: async ({ pageParam, signal }) => {
+      if (pageParam === 0 && (filters.address || filters.smart_card_number)) {
+        await wait(SEARCH_DEBOUNCE_MS, signal);
+      }
+      return API.facilityHouseholds(
+        facilityId,
         { limit: PAGE_SIZE, offset: pageParam, ...filters },
         signal,
-      ),
+      );
+    },
+    // Keep the current list on screen while the next search loads.
+    placeholderData: keepPreviousData,
     initialPageParam: 0,
     getNextPageParam: (lastPage, pages) => {
       const loaded = pages.reduce((sum, page) => sum + page.results.length, 0);
       if (lastPage.results.length > 0 && loaded < lastPage.count) return loaded;
     },
+    retry,
+  });
+}
+
+export function useFacilityHouseholdStats(facilityId: string) {
+  const username = useCurrentUser()?.username;
+  return useQuery({
+    queryKey: key("facility-households", facilityId, username, "stats"),
+    queryFn: ({ signal }) => API.facilityHouseholdStats(facilityId, signal),
+    staleTime: 30_000,
     retry,
   });
 }
@@ -148,44 +119,16 @@ export function useFindPeople(
   });
 }
 
-/** A local edit can affect stats for any ancestor shown in a cached batch. */
-function useRefreshArea(areaId: string) {
+/** A household edit can change how it shows in any facility list. */
+function useRefreshLists() {
   const client = useQueryClient();
-  return (refreshStats: boolean) =>
-    Promise.all([
-      client.invalidateQueries({ queryKey: key("households", areaId) }),
-      ...(refreshStats
-        ? [client.invalidateQueries({ queryKey: key("household-stats") })]
-        : []),
-    ]);
-}
-
-export function useCreateHousehold(areaId: string) {
-  const refresh = useRefreshArea(areaId);
-  return useMutation({
-    mutationFn: (body: HouseholdWrite) => API.createHousehold(areaId, body),
-    networkMode: "always",
-    retry: false,
-    onSuccess: () => refresh(true),
-  });
-}
-
-export function useImportRationShop(areaId: string, dryRun: boolean) {
-  const refresh = useRefreshArea(areaId);
-  return useMutation({
-    mutationFn: (shopCode: string) =>
-      API.importRationShop(areaId, shopCode, dryRun),
-    networkMode: "always",
-    retry: false,
-    onSuccess: (result) => {
-      if (!result.dry_run) return refresh(true);
-    },
-  });
+  return () =>
+    client.invalidateQueries({ queryKey: key("facility-households") });
 }
 
 export function useImportPdsHousehold(areaId: string) {
   const client = useQueryClient();
-  const refresh = useRefreshArea(areaId);
+  const refresh = useRefreshLists();
   return useMutation({
     mutationFn: (body: PdsHouseholdImport) =>
       API.importPdsHousehold(areaId, body),
@@ -195,7 +138,7 @@ export function useImportPdsHousehold(areaId: string) {
     onSuccess: (household) => {
       client.setQueryData(key("household", areaId, household.id), household);
       return Promise.all([
-        refresh(true),
+        refresh(),
         client.invalidateQueries({
           queryKey: key("members", areaId, household.id),
         }),
@@ -206,15 +149,15 @@ export function useImportPdsHousehold(areaId: string) {
 
 export function useUpdateHousehold(areaId: string, householdId: string) {
   const client = useQueryClient();
-  const refresh = useRefreshArea(areaId);
+  const refresh = useRefreshLists();
   return useMutation({
     mutationFn: (body: HouseholdWrite) =>
       API.updateHousehold(areaId, householdId, body),
     networkMode: "always",
     retry: false,
-    onSuccess: (household, changes) => {
+    onSuccess: (household) => {
       client.setQueryData(key("household", areaId, householdId), household);
-      return refresh(changes.tags !== undefined);
+      return refresh();
     },
   });
 }
@@ -224,20 +167,6 @@ export function useAddMember(areaId: string, householdId: string) {
   return useMutation({
     mutationFn: (personId: string) =>
       API.addMember(areaId, householdId, personId),
-    networkMode: "always",
-    retry: false,
-    onSuccess: () =>
-      client.invalidateQueries({
-        queryKey: key("members", areaId, householdId),
-      }),
-  });
-}
-
-export function useRemoveMember(areaId: string, householdId: string) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (personId: string) =>
-      API.removeMember(areaId, householdId, personId),
     networkMode: "always",
     retry: false,
     onSuccess: () =>
@@ -278,5 +207,22 @@ export function useCreateMember(areaId: string, householdId: string) {
       client.invalidateQueries({
         queryKey: key("members", areaId, householdId),
       }),
+  });
+}
+
+/** Care FE's form search: debounced, cancelled by the next keystroke. */
+export function usePatientForms(
+  facilityId: string,
+  title: string,
+  enabled: boolean,
+) {
+  return useQuery({
+    queryKey: key("patient-forms", facilityId, title),
+    queryFn: async ({ signal }) => {
+      if (title) await wait(SEARCH_DEBOUNCE_MS, signal);
+      return API.patientForms(facilityId, title, { signal });
+    },
+    enabled: enabled && !!facilityId,
+    placeholderData: keepPreviousData,
   });
 }

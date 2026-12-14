@@ -31,12 +31,42 @@ export interface Area {
 
 export interface Household {
   id: string;
+  /** The area the household is registered in. Its API routes use it. */
   organization: string;
+  /** The facility the household belongs to, if one is linked. */
+  facility: string | null;
   address: string;
   tags: string[];
   /** Decimal strings, or null when no location is saved. */
   latitude: string | null;
   longitude: string | null;
+  /** PDS details, blank when the household did not come from PDS. */
+  village_name: string;
+  taluk_name: string;
+  district_name: string;
+  ration_shop_code: string;
+  /** Name of the member whose PDS relationship is Family Head, if any. */
+  family_head: string | null;
+  /** The PDS smart card number, blank when the household has none. */
+  smart_card_number: string;
+  /** ISO time of the last change. */
+  modified_date: string;
+  updated_by: UserSummary | null;
+}
+
+export interface UserSummary {
+  id: string;
+  username: string;
+  first_name: string;
+  last_name: string;
+}
+
+/** Household totals by visit status, for a facility. */
+export interface FacilityHouseholdStats {
+  total: number;
+  verified: number;
+  not_verified: number;
+  not_visited: number;
 }
 
 export interface HouseholdWrite {
@@ -44,21 +74,6 @@ export interface HouseholdWrite {
   tags?: string[];
   latitude?: string | null;
   longitude?: string | null;
-}
-
-export interface HouseholdStats {
-  organization: string;
-  total: number;
-  verified: number;
-  not_verified: number;
-  not_visited: number;
-}
-
-export interface RationShopImportResult {
-  fetched: number;
-  created: number;
-  skipped: number;
-  dry_run: boolean;
 }
 
 export interface PdsHouseholdPreview {
@@ -90,6 +105,7 @@ export interface HouseholdMember {
   gender: string;
   year_of_birth: number | null;
   relationship?: string | null;
+  name_tamil?: string | null;
 }
 
 export interface Person extends HouseholdMember {
@@ -117,3 +133,9 @@ export interface CurrentUser {
 }
 
 export type VisitStatus = "verified" | "not_verified" | "not_visited";
+
+export interface QuestionnaireSummary {
+  id: string;
+  slug: string;
+  title: string;
+}

@@ -1,52 +1,62 @@
-import type { ButtonHTMLAttributes } from "react";
+import type { ComponentProps } from "react";
 
 import { cn } from "@/lib/utils";
 
+import {
+  Button as CareButton,
+  type ButtonSize,
+  type ButtonVariant as CareVariant,
+  buttonVariants,
+} from "./care/button";
+
+/** This app's names for Care FE's button variants and sizes. */
 const VARIANTS = {
-  primary:
-    "bg-primary text-primary-foreground shadow-sm hover:opacity-90 active:opacity-100",
-  outline:
-    "border border-input bg-background text-foreground shadow-xs hover:bg-muted-background",
-  ghost: "text-foreground hover:bg-muted-background",
-  danger:
-    "bg-destructive text-destructive-foreground shadow-sm hover:opacity-90",
-} as const;
+  primary: "primary",
+  outline: "outline",
+  secondary: "secondary",
+  tertiary: "tertiary",
+  ghost: "ghost",
+  danger: "destructive",
+} as const satisfies Record<string, CareVariant>;
 
 const SIZES = {
-  // 44px: the smallest comfortable touch target for field use.
-  md: "min-h-11 px-4 text-sm",
-  sm: "min-h-11 px-3 text-sm sm:min-h-9",
-  icon: "size-11",
-} as const;
+  md: "default",
+  sm: "sm",
+  icon: "icon",
+} as const satisfies Record<string, ButtonSize>;
 
+export type ButtonVariant = keyof typeof VARIANTS;
+
+/** Care FE's button classes, for links that look like buttons. */
 export const buttonClass = (
-  variant: keyof typeof VARIANTS = "primary",
+  variant: ButtonVariant = "primary",
   size: keyof typeof SIZES = "md",
   className?: string,
 ) =>
+  // Merged as Care FE's Button merges them, so a variant's colours replace
+  // the base ones (an outline button's border, for one).
   cn(
-    "inline-flex items-center justify-center gap-2 rounded-md font-medium whitespace-nowrap transition-colors",
-    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-    "disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
-    VARIANTS[variant],
-    SIZES[size],
-    className,
+    buttonVariants({
+      variant: VARIANTS[variant],
+      size: SIZES[size],
+      className,
+    }),
   );
 
 export function Button({
-  variant,
-  size,
-  className,
+  variant = "primary",
+  size = "md",
   type = "button",
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: keyof typeof VARIANTS;
+}: Omit<ComponentProps<typeof CareButton>, "variant" | "size"> & {
+  variant?: ButtonVariant;
   size?: keyof typeof SIZES;
 }) {
   return (
-    <button
+    <CareButton
       type={type}
-      className={buttonClass(variant, size, className)}
+      variant={VARIANTS[variant]}
+      size={SIZES[size]}
       {...props}
     />
   );

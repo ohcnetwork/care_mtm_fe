@@ -1,25 +1,23 @@
 import {
-  ClipboardCheck,
+  ClipboardPen,
+  Clock,
+  Crosshair,
   ExternalLink,
   House,
   MapPin,
   Pencil,
-  Plus,
-  ScanLine,
-  UserRound,
-  UsersRound,
-  X,
 } from "lucide-react";
+import { Map, Marker } from "pigeon-maps";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { toast } from "sonner";
 
-import {
-  PdsHouseholdLookup,
-  PdsImportError,
-} from "@/components/PdsHouseholdLookup";
 import { AppLink } from "@/components/AppLink";
 import { ErrorNotice } from "@/components/ErrorNotice";
+import { FormsDialog } from "@/components/FormsDialog";
+import { ImportDrawer } from "@/components/ImportDrawer";
 import { Screen } from "@/components/Screen";
+import { StatusIcon } from "@/components/StatusIcon";
 import {
   Badge,
   Card,
@@ -29,35 +27,56 @@ import {
   textareaClass,
 } from "@/components/ui/basics";
 import { Button, buttonClass } from "@/components/ui/button";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/care/empty";
 import { Segmented } from "@/components/ui/segmented";
 import {
   useArea,
   useHousehold,
   useImportPdsHousehold,
   useMembers,
-  useRemoveMember,
   useUpdateHousehold,
 } from "@/hooks/queries";
-import { type PdsLookupMethod, usePdsLookup } from "@/hooks/usePdsLookup";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useLocationReader } from "@/hooks/useLocationReader";
 import { householdAccess } from "@/lib/area";
 import { formatPoint, mapsLink } from "@/lib/geo";
-import { paths } from "@/lib/paths";
-import { ageFromYear } from "@/lib/person";
-import { otherTags, statusFromTags, tagsForStatus } from "@/lib/status";
-import type { Household, HouseholdMember } from "@/types";
+import { usePaths } from "@/lib/paths";
+import { ageFromYear, displayCase } from "@/lib/person";
+import { statusFromTags, tagsForStatus } from "@/lib/status";
+import { cn } from "@/lib/utils";
+import type { Household, HouseholdMember, HouseholdWrite } from "@/types";
 
 type Mark = "verified" | "not_verified";
 
-interface SurveyCardProps {
+interface CardProps {
   household: Household;
   canManage: boolean;
   update: ReturnType<typeof useUpdateHousehold>;
   busy: boolean;
 }
 
-function SurveyChecklist({
+function initials(name: string) {
+  return name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join("");
+}
+
+/** PDS names the head of the family with this relationship. */
+function isFamilyHead(member: HouseholdMember) {
+  return member.relationship?.trim().toLowerCase() === "family head";
+}
+
+function HouseholdHeader({
   household,
   members,
 }: {
@@ -65,163 +84,121 @@ function SurveyChecklist({
   members: ReturnType<typeof useMembers>;
 }) {
   const { t } = useTranslation();
-  const status = statusFromTags(household.tags);
-  const hasLocation = !!formatPoint(household.latitude, household.longitude);
-  const sections = [
-    {
-      id: "mtm-survey-visit",
-      icon: ClipboardCheck,
-      label: t("mtm__visit_status"),
-      value: t(`mtm__status_${status}`),
+  const head = household.family_head && displayCase(household.family_head);
+  const smartCard = household.smart_card_number;
+  const rows = [
+    smartCard && { label: t("mtm__smart_card"), value: smartCard },
+    household.ration_shop_code && {
+      label: t("mtm__fair_price_shop"),
+      value: [household.ration_shop_code, displayCase(household.village_name)]
+        .filter(Boolean)
+        .join(" · "),
     },
     {
-      id: "mtm-survey-location",
-      icon: MapPin,
-      label: t("mtm__location"),
-      value: t(hasLocation ? "mtm__location_saved_short" : "mtm__no_location"),
+      label: t("mtm__members"),
+      value: members.data ? String(members.data.count) : "–",
     },
-    {
-      id: "mtm-survey-people",
-      icon: UsersRound,
-      label: t("mtm__people"),
-      value: members.data
-        ? t("mtm__survey_people_recorded", { count: members.data.count })
-        : t(members.error ? "mtm__survey_count_unavailable" : "mtm__loading"),
-    },
-  ];
+  ].filter((row): row is { label: string; value: string } => !!row);
 
   return (
-    <nav
-      aria-label={t("mtm__survey_checklist")}
-      className="grid grid-cols-3 gap-2"
-    >
-      {sections.map(({ id, icon: Icon, label, value }) => (
-        <button
-          key={id}
-          type="button"
-          className="flex min-h-22 min-w-0 flex-col items-start gap-1 rounded-lg border border-border bg-card px-2.5 py-2.5 text-left hover:bg-soft-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:px-3"
-          onClick={() => {
-            const section = document.getElementById(id);
-            section?.focus({ preventScroll: true });
-            section?.scrollIntoView({ block: "start" });
-          }}
+    <Card className="overflow-hidden p-0">
+      <div className="flex items-center gap-3 p-3 @4xl:p-4">
+        <span
+          aria-hidden="true"
+          className="flex size-12 shrink-0 items-center justify-center rounded-lg border border-border bg-muted-background text-lg font-bold text-soft-foreground @4xl:size-14 @4xl:text-xl"
         >
-          <Icon className="size-4 text-primary" aria-hidden="true" />
-          <span className="text-sm leading-tight font-medium text-foreground">
-            {label}
-          </span>
-          <span className="text-xs leading-snug text-muted-foreground">
-            {value}
-          </span>
-        </button>
-      ))}
-    </nav>
-  );
-}
-
-function StatusCard({ household, canManage, update, busy }: SurveyCardProps) {
-  const { t } = useTranslation();
-  const status = statusFromTags(household.tags);
-  const updatingStatus = update.variables?.tags !== undefined;
-  const saving = updatingStatus && update.isPending;
-  const setStatus = (value: Mark | null) => {
-    const next = value ?? "not_visited";
-    if (busy || status === next) return;
-    update.mutate({ tags: tagsForStatus(household.tags, next) });
-  };
-
-  return (
-    <Card
-      id="mtm-survey-visit"
-      tabIndex={-1}
-      aria-labelledby="mtm-visit-heading"
-      aria-busy={saving}
-      className="flex scroll-mt-12 flex-col gap-3 focus-visible:outline-2 focus-visible:outline-ring"
-    >
-      <h2
-        id="mtm-visit-heading"
-        className="text-base font-semibold text-foreground"
-      >
-        {t("mtm__visit_status")}
-      </h2>
-      <Segmented<Mark>
-        label={t("mtm__visit_status")}
-        value={status === "not_visited" ? null : status}
-        disabled={!canManage || busy}
-        onChange={setStatus}
-        options={[
-          { value: "verified", label: t("mtm__status_verified"), tone: "ok" },
-          {
-            value: "not_verified",
-            label: t("mtm__status_not_verified"),
-            tone: "bad",
-          },
-        ]}
-      />
-      {saving ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          {t("mtm__saving")}
-        </p>
-      ) : updatingStatus && update.isSuccess ? (
-        <Notice tone="ok">{t("mtm__survey_visit_saved")}</Notice>
-      ) : status === "not_visited" ? (
-        <p className="text-sm text-muted-foreground">
-          {t("mtm__status_hint_none")}
-        </p>
-      ) : null}
-      {canManage && status !== "not_visited" && (
-        <Button
-          variant="ghost"
-          className="self-start"
-          disabled={busy}
-          onClick={() => setStatus(null)}
-        >
-          {t("mtm__survey_reset_visit")}
-        </Button>
-      )}
-      {otherTags(household.tags).length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {otherTags(household.tags).map((tag) => (
-            <Badge key={tag}>{tag}</Badge>
-          ))}
+          {head ? initials(head) : <House className="size-6" />}
+        </span>
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <h1 className="text-lg leading-6 font-semibold break-words text-foreground @4xl:text-xl">
+            {head
+              ? t("mtm__household_of", { name: head })
+              : t("mtm__household_title")}
+          </h1>
+          {head && (
+            <p className="text-sm text-muted-foreground">
+              {t("mtm__head_of_family")}
+            </p>
+          )}
         </div>
-      )}
-      {updatingStatus && update.error && <ErrorNotice error={update.error} />}
+        <LastUpdated
+          household={household}
+          className="ml-auto hidden text-right @4xl:flex"
+        />
+      </div>
+      <dl className="border-t border-soft-border bg-soft-background px-3.5 @3xl:grid @3xl:auto-cols-fr @3xl:grid-flow-col @3xl:px-0">
+        {rows.map((row) => (
+          <div
+            key={row.label}
+            className="flex min-h-11 items-center justify-between gap-3 border-b border-soft-border last:border-b-0 @3xl:flex-col @3xl:items-start @3xl:justify-center @3xl:gap-1 @3xl:border-r @3xl:border-b-0 @3xl:px-4 @3xl:py-3 @3xl:last:border-r-0"
+          >
+            <dt className="text-sm text-soft-foreground">{row.label}</dt>
+            <dd className="text-sm font-semibold text-foreground tabular-nums">
+              {row.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
     </Card>
   );
 }
 
-function AddressCard({ household, canManage, update, busy }: SurveyCardProps) {
+function AddressCard({ household, canManage, update, busy }: CardProps) {
   const { t } = useTranslation();
+  const status = statusFromTags(household.tags);
   const [draft, setDraft] = useState<string | null>(null);
   const isEditing = draft !== null;
   const isEmpty = isEditing && !draft.trim();
-  const updatingAddress = update.variables?.address !== undefined;
-  const saving = updatingAddress && update.isPending;
+  const changes = update.variables;
+  const savingAddress = changes?.address !== undefined && update.isPending;
+  const savingStatus = changes?.tags !== undefined && update.isPending;
   const addressInput = useRef<HTMLTextAreaElement>(null);
+
   useEffect(() => {
     if (isEditing) addressInput.current?.focus();
   }, [isEditing]);
 
-  const save = (event: FormEvent<HTMLFormElement>) => {
+  const saveAddress = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (draft === null || isEmpty || busy) return;
     update.mutate(
       { address: draft.trim() },
-      { onSuccess: () => setDraft(null) },
+      {
+        onSuccess: () => {
+          setDraft(null);
+          toast.success(t("mtm__survey_address_saved"));
+        },
+      },
+    );
+  };
+  const setStatus = (value: Mark | null) => {
+    const next = value ?? "not_visited";
+    if (busy || status === next) return;
+    update.mutate(
+      { tags: tagsForStatus(household.tags, next) },
+      { onSuccess: () => toast.success(t(`mtm__status_saved_${next}`)) },
     );
   };
 
   return (
-    <Card className="flex flex-col gap-2" aria-busy={saving}>
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-          <House className="size-4 shrink-0 text-primary" aria-hidden="true" />
+    <Card
+      className="flex flex-col gap-3"
+      aria-labelledby="mtm-address-heading"
+      aria-busy={savingAddress || savingStatus}
+    >
+      <div className="flex items-center gap-2">
+        <h2
+          id="mtm-address-heading"
+          className="text-base font-semibold text-foreground"
+        >
           {t("mtm__address")}
         </h2>
+        <StatusIcon status={status} />
         {canManage && !isEditing && (
           <Button
-            variant="outline"
+            variant="ghost"
+            size="sm"
+            className="ml-auto"
             disabled={busy}
             onClick={() => {
               update.reset();
@@ -233,8 +210,9 @@ function AddressCard({ household, canManage, update, busy }: SurveyCardProps) {
           </Button>
         )}
       </div>
+
       {isEditing ? (
-        <form onSubmit={save} className="flex flex-col gap-3" noValidate>
+        <form onSubmit={saveAddress} className="flex flex-col gap-3" noValidate>
           <Field
             id="mtm-address"
             label={t("mtm__address")}
@@ -243,44 +221,79 @@ function AddressCard({ household, canManage, update, busy }: SurveyCardProps) {
             <textarea
               ref={addressInput}
               id="mtm-address"
-              className={`${textareaClass} text-base`}
+              className={textareaClass}
               value={draft}
-              disabled={saving}
+              disabled={savingAddress}
               aria-invalid={isEmpty}
-              aria-describedby={isEmpty ? "mtm-address-error" : undefined}
               onChange={(event) => setDraft(event.target.value)}
             />
           </Field>
           <div className="flex gap-2">
             <Button className="flex-1" disabled={isEmpty || busy} type="submit">
-              {saving ? t("mtm__saving") : t("mtm__save")}
+              {savingAddress ? t("mtm__saving") : t("mtm__save")}
             </Button>
             <Button
               variant="outline"
               className="flex-1"
-              disabled={saving}
+              disabled={savingAddress}
               onClick={() => setDraft(null)}
             >
               {t("mtm__cancel")}
             </Button>
           </div>
-          {updatingAddress && update.error && (
-            <ErrorNotice error={update.error} />
-          )}
         </form>
       ) : (
-        <>
-          <p className="text-lg leading-7 font-semibold break-words whitespace-pre-line text-foreground">
-            {household.address}
-          </p>
-          {updatingAddress && update.isSuccess && (
-            <Notice tone="ok">{t("mtm__survey_address_saved")}</Notice>
-          )}
-        </>
+        <p className="text-sm leading-6 break-words whitespace-pre-line text-foreground">
+          {displayCase(household.address)}
+        </p>
       )}
+
+      <div className="flex flex-col gap-2">
+        <p className="text-sm font-medium text-muted-foreground">
+          {t("mtm__address_question")}
+        </p>
+        <Segmented<Mark>
+          label={t("mtm__visit_status")}
+          value={status === "not_visited" ? null : status}
+          disabled={!canManage || busy}
+          allowClear
+          onChange={setStatus}
+          options={[
+            { value: "verified", label: t("mtm__status_verified") },
+            {
+              value: "not_verified",
+              label: t("mtm__status_not_verified_short"),
+            },
+          ]}
+        />
+        {canManage && (
+          <p className="text-sm text-soft-foreground" role="status">
+            {savingStatus ? t("mtm__saving") : t(`mtm__status_hint_${status}`)}
+          </p>
+        )}
+      </div>
+
+      {(changes?.address !== undefined || changes?.tags !== undefined) &&
+        update.error && <ErrorNotice error={update.error} />}
     </Card>
   );
 }
+
+const osmTiles = (x: number, y: number, z: number) =>
+  `https://tile.openstreetmap.org/${z}/${x}/${y}.png`;
+
+const MAP_ATTRIBUTION = (
+  <span>
+    ©{" "}
+    <a
+      href="https://www.openstreetmap.org/copyright"
+      target="_blank"
+      rel="noreferrer"
+    >
+      OpenStreetMap
+    </a>
+  </span>
+);
 
 function LocationCard({
   household,
@@ -288,7 +301,7 @@ function LocationCard({
   update,
   busy,
   location,
-}: SurveyCardProps & { location: ReturnType<typeof useLocationReader> }) {
+}: CardProps & { location: ReturnType<typeof useLocationReader> }) {
   const { t } = useTranslation();
   const point = formatPoint(household.latitude, household.longitude);
   const changes = update.variables;
@@ -303,73 +316,139 @@ function LocationCard({
     };
   }, []);
 
+  const saveLocation = (point: HouseholdWrite) =>
+    update.mutate(point, {
+      onSuccess: () =>
+        toast.success(
+          t(
+            point.latitude === null
+              ? "mtm__survey_location_removed"
+              : "mtm__location_saved_short",
+          ),
+        ),
+    });
+
   const capture = async () => {
     if (busy || reading.current) return;
     reading.current = true;
     update.reset();
     try {
       const next = await location.read();
-      if (next && mounted.current) update.mutate(next);
+      if (next && mounted.current) saveLocation(next);
     } finally {
       reading.current = false;
     }
   };
 
+  const captureLabel = (idle: string) =>
+    location.isReading
+      ? t("mtm__location_reading")
+      : saving && changes?.latitude !== null
+        ? t("mtm__saving")
+        : idle;
+
   return (
     <Card
-      id="mtm-survey-location"
-      tabIndex={-1}
       aria-labelledby="mtm-location-heading"
       aria-busy={location.isReading || saving}
-      className="flex scroll-mt-12 flex-col gap-3 focus-visible:outline-2 focus-visible:outline-ring"
+      className="flex flex-col gap-3"
     >
-      <h2
-        id="mtm-location-heading"
-        className="text-base font-semibold text-foreground"
-      >
-        {t("mtm__location")}
-      </h2>
+      <div className="flex items-center justify-between gap-2">
+        <h2
+          id="mtm-location-heading"
+          className="text-base font-semibold text-foreground"
+        >
+          {t("mtm__location")}
+        </h2>
+        <Badge tone={point ? "ok" : "neutral"} dot>
+          {t(point ? "mtm__location_badge_saved" : "mtm__no_location_short")}
+        </Badge>
+      </div>
+
       {point ? (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
-            <MapPin className="size-4 text-primary" aria-hidden="true" />
-            <span className="tabular-nums">{point}</span>
-          </p>
-          <a
-            href={mapsLink(household.latitude!, household.longitude!)}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary underline underline-offset-4"
-          >
-            {t("mtm__open_map")}
-            <ExternalLink className="size-3.5" aria-hidden="true" />
-          </a>
-        </div>
+        <>
+          {/* OpenStreetMap through pigeon-maps, as in Care FE's location
+              picker. A preview only: no panning, so a phone still scrolls. */}
+          <div className="overflow-hidden rounded-lg border border-border">
+            <Map
+              provider={osmTiles}
+              attribution={MAP_ATTRIBUTION}
+              attributionPrefix={false}
+              height={130}
+              center={[Number(household.latitude), Number(household.longitude)]}
+              zoom={16}
+              mouseEvents={false}
+              touchEvents={false}
+            >
+              <Marker
+                width={36}
+                color="#047857"
+                anchor={[
+                  Number(household.latitude),
+                  Number(household.longitude),
+                ]}
+              />
+            </Map>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-semibold text-foreground tabular-nums">
+              {point}
+            </p>
+            {canManage && (
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={busy}
+                onClick={capture}
+              >
+                <Crosshair aria-hidden="true" />
+                {captureLabel(t("mtm__location_recapture"))}
+              </Button>
+            )}
+          </div>
+        </>
       ) : (
-        <p className="text-sm text-soft-foreground">{t("mtm__no_location")}</p>
+        <Empty className="rounded-lg border border-dashed border-border p-6">
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <MapPin aria-hidden="true" />
+            </EmptyMedia>
+            <EmptyTitle>{t("mtm__no_location_title")}</EmptyTitle>
+            <EmptyDescription>{t("mtm__no_location")}</EmptyDescription>
+          </EmptyHeader>
+          {canManage && (
+            <EmptyContent>
+              <Button variant="secondary" disabled={busy} onClick={capture}>
+                <Crosshair aria-hidden="true" />
+                {captureLabel(t("mtm__location_capture"))}
+              </Button>
+            </EmptyContent>
+          )}
+        </Empty>
       )}
-      {canManage && (
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            className="flex-1"
-            disabled={busy}
-            onClick={capture}
-          >
-            <MapPin aria-hidden="true" />
-            {location.isReading
-              ? t("mtm__location_reading")
-              : saving && changes?.latitude !== null
-                ? t("mtm__saving")
-                : point
-                  ? t("mtm__location_update")
-                  : t("mtm__location_get")}
-          </Button>
+
+      {point && (
+        <div className="grid grid-cols-2 gap-2">
           {point && (
+            <a
+              href={mapsLink(household.latitude!, household.longitude!)}
+              target="_blank"
+              rel="noreferrer"
+              className={buttonClass(
+                "tertiary",
+                "md",
+                "underline underline-offset-4",
+              )}
+            >
+              {t("mtm__open_map")}
+              <ExternalLink aria-hidden="true" />
+            </a>
+          )}
+          {canManage && point && (
             <Button
-              variant="ghost"
+              variant="danger"
               disabled={busy}
-              onClick={() => update.mutate({ latitude: null, longitude: null })}
+              onClick={() => saveLocation({ latitude: null, longitude: null })}
             >
               {saving && changes?.latitude === null
                 ? t("mtm__saving")
@@ -378,22 +457,14 @@ function LocationCard({
           )}
         </div>
       )}
+
       {location.failure && (
         <Notice tone="warn">{t(`mtm__location_${location.failure}`)}</Notice>
-      )}
-      {updatingLocation && update.isSuccess && (
-        <Notice tone="ok">
-          {t(
-            changes.latitude === null
-              ? "mtm__survey_location_removed"
-              : "mtm__location_saved_short",
-          )}
-        </Notice>
       )}
       {updatingLocation && update.error && (
         <ErrorNotice
           error={update.error}
-          onRetry={busy ? undefined : () => update.mutate(changes)}
+          onRetry={busy ? undefined : () => saveLocation(changes)}
         />
       )}
     </Card>
@@ -402,169 +473,131 @@ function LocationCard({
 
 function MemberRow({
   member,
-  canManage,
-  onRemove,
-  isRemoving,
-  removalPending,
+  isHead,
 }: {
   member: HouseholdMember;
-  canManage: boolean;
-  onRemove: () => void;
-  isRemoving: boolean;
-  removalPending: boolean;
+  isHead: boolean;
 }) {
+  const paths = usePaths();
   const { t } = useTranslation();
-  const [confirming, setConfirming] = useState(false);
   const age = ageFromYear(member.year_of_birth);
-  const details = [
-    member.relationship,
+  const ageAndGender = [
+    age === null ? null : t("mtm__age_short", { count: age }),
     t(`mtm__gender_${member.gender}`, { defaultValue: member.gender }),
-    age === null ? null : t("mtm__age_years", { count: age }),
+  ]
+    .filter(Boolean)
+    .join(", ");
+  const details = [
+    ageAndGender,
+    isHead ? t("mtm__family_head") : member.relationship,
   ]
     .filter(Boolean)
     .join(" · ");
 
   return (
-    <li className="flex flex-col gap-2 border-t border-soft-border py-3 first:border-t-0 first:pt-0 last:pb-0">
-      <div className="flex items-center gap-3">
-        <span
-          aria-hidden="true"
-          className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted-background text-soft-foreground"
-        >
-          <UserRound className="size-4" />
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="break-words text-sm font-medium text-foreground">
-            {member.name}
-          </span>
-          <span className="text-xs text-soft-foreground">{details}</span>
-        </span>
-        {canManage && !confirming && (
-          <Button
-            variant="ghost"
-            size="icon"
-            disabled={removalPending}
-            aria-label={t("mtm__remove_person", { name: member.name })}
-            onClick={() => setConfirming(true)}
+    <li className="flex items-center gap-3 border-t border-soft-border px-3.5 py-3">
+      <span
+        aria-hidden="true"
+        className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-muted-background text-sm font-bold text-soft-foreground"
+      >
+        {initials(member.name)}
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <AppLink
+            to={paths.patient(member.id)}
+            className="text-base font-semibold break-words text-foreground underline underline-offset-3 hover:text-primary-900 focus-visible:outline-2 focus-visible:outline-ring"
           >
-            <X aria-hidden="true" />
+            {displayCase(member.name)}
+          </AppLink>
+          {member.name_tamil && (
+            <span lang="ta" className="text-sm text-muted-foreground">
+              {member.name_tamil}
+            </span>
+          )}
+        </span>
+        <span className="text-sm text-muted-foreground">{details}</span>
+      </span>
+      <FormsDialog
+        patientId={member.id}
+        trigger={
+          <Button
+            variant="outline"
+            size="icon"
+            aria-label={t("mtm__open_forms", {
+              name: displayCase(member.name),
+            })}
+            title={t("mtm__open_forms", { name: displayCase(member.name) })}
+          >
+            <ClipboardPen aria-hidden="true" />
           </Button>
-        )}
-      </div>
-      {canManage && confirming && (
-        <div className="flex flex-col gap-2 rounded-lg border border-warn-edge bg-warn-surface p-3">
-          <p className="text-sm text-warn-text">
-            {t("mtm__remove_confirm", { name: member.name })}
-          </p>
-          <div className="flex gap-2">
-            <Button
-              variant="danger"
-              disabled={removalPending}
-              onClick={onRemove}
-            >
-              {isRemoving ? t("mtm__removing") : t("mtm__remove")}
-            </Button>
-            <Button
-              variant="outline"
-              disabled={isRemoving}
-              onClick={() => setConfirming(false)}
-            >
-              {t("mtm__cancel")}
-            </Button>
-          </div>
-        </div>
-      )}
+        }
+      />
     </li>
   );
 }
 
-function PeopleCard({
+function MembersCard({
   areaId,
   household,
-  canManage,
   canLookupPds,
   members,
-  importHousehold,
   busy,
 }: {
   areaId: string;
   household: Household;
-  canManage: boolean;
   canLookupPds: boolean;
   members: ReturnType<typeof useMembers>;
-  importHousehold: ReturnType<typeof useImportPdsHousehold>;
   busy: boolean;
 }) {
   const { t } = useTranslation();
-  const remove = useRemoveMember(areaId, household.id);
-  const [showPds, setShowPds] = useState(false);
+  const importHousehold = useImportPdsHousehold(areaId);
+  const [importing, setImporting] = useState(false);
+  const smartCard = household.smart_card_number || undefined;
   const list = members.data?.results ?? [];
-  const membershipBusy = remove.isPending || importHousehold.isPending;
+  const pending = busy || importHousehold.isPending;
 
   return (
     <Card
-      id="mtm-survey-people"
-      tabIndex={-1}
-      aria-labelledby="mtm-people-heading"
-      className="flex scroll-mt-12 flex-col gap-3 focus-visible:outline-2 focus-visible:outline-ring"
+      className="flex flex-col overflow-hidden p-0"
+      aria-labelledby="mtm-members-heading"
     >
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex items-center justify-between gap-2 px-3.5 pt-3.5 pb-2">
         <h2
-          id="mtm-people-heading"
-          className="text-base font-semibold text-foreground"
+          id="mtm-members-heading"
+          className="flex items-center gap-2 text-base font-semibold text-foreground"
         >
-          {t("mtm__people")}
+          {t("mtm__members")}
+          {members.data && (
+            <Badge className="tabular-nums">{members.data.count}</Badge>
+          )}
         </h2>
-        {members.data && <Badge>{members.data.count}</Badge>}
-      </div>
-      {canManage && (
-        <div className="grid gap-2 sm:flex sm:flex-wrap">
-          <AppLink
-            to={paths.addPerson(areaId, household.id)}
-            className={buttonClass("primary", "md", "aria-disabled:opacity-50")}
-            aria-disabled={membershipBusy}
-            onClick={(event) => {
-              if (membershipBusy) event.preventDefault();
-            }}
+        {canLookupPds && (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="underline underline-offset-4"
+            disabled={pending}
+            onClick={() => setImporting(true)}
           >
-            <Plus aria-hidden="true" />
-            {t("mtm__add_person")}
-          </AppLink>
-          {canLookupPds && (
-            <Button
-              variant="outline"
-              aria-expanded={showPds}
-              aria-controls="mtm-survey-pds"
-              disabled={membershipBusy}
-              onClick={() => {
-                importHousehold.reset();
-                setShowPds((open) => !open);
-              }}
-            >
-              <ScanLine aria-hidden="true" />
-              {t(showPds ? "mtm__survey_pds_close" : "mtm__survey_pds_open")}
-            </Button>
-          )}
-        </div>
-      )}
-      {canLookupPds && (
-        <div id="mtm-survey-pds" hidden={!showPds}>
-          {showPds && (
-            <PdsImportCard
-              areaId={areaId}
-              household={household}
-              importHousehold={importHousehold}
-              busy={busy || membershipBusy}
-            />
-          )}
-        </div>
-      )}
+            {t("mtm__import_open")}
+          </Button>
+        )}
+      </div>
+
       {members.isLoading && <Spinner label={t("mtm__loading")} />}
       {members.error && (
-        <ErrorNotice error={members.error} onRetry={() => members.refetch()} />
+        <div className="px-3.5 pb-3">
+          <ErrorNotice
+            error={members.error}
+            onRetry={() => members.refetch()}
+          />
+        </div>
       )}
       {members.data && list.length === 0 && (
-        <p className="text-sm text-soft-foreground">{t("mtm__no_people")}</p>
+        <p className="border-t border-soft-border px-3.5 py-4 text-sm text-soft-foreground">
+          {t("mtm__no_people")}
+        </p>
       )}
       {list.length > 0 && (
         <ul className="flex flex-col">
@@ -572,153 +605,95 @@ function PeopleCard({
             <MemberRow
               key={member.id}
               member={member}
-              canManage={canManage}
-              isRemoving={remove.isPending && remove.variables === member.id}
-              removalPending={membershipBusy}
-              onRemove={() => remove.mutate(member.id)}
+              isHead={isFamilyHead(member)}
             />
           ))}
         </ul>
       )}
-      {remove.error && <ErrorNotice error={remove.error} />}
+
+      {/* "Add a person" is hidden for now; it may come back. To show it,
+          pass `canManage` to this card again, add `const paths = usePaths()`
+          and import `Plus`.
+      {canManage && (
+        <div className="border-t border-soft-border bg-soft-background px-3.5 py-3">
+          <AppLink
+            to={paths.addPerson(areaId, household.id)}
+            className={buttonClass("outline", "md", "w-full")}
+            aria-disabled={pending}
+            onClick={(event) => {
+              if (pending) event.preventDefault();
+            }}
+          >
+            <Plus aria-hidden="true" />
+            {t("mtm__add_person")}
+          </AppLink>
+        </div>
+      )}
+      */}
+
+      {canLookupPds && (
+        <ImportDrawer
+          open={importing}
+          onClose={() => setImporting(false)}
+          onImported={() => {
+            setImporting(false);
+            toast.success(t("mtm__pds_imported"));
+          }}
+          areaId={areaId}
+          household={household}
+          smartCard={smartCard}
+          importHousehold={importHousehold}
+        />
+      )}
     </Card>
   );
 }
 
-function PdsImportCard({
-  areaId,
+/** A footer line on a phone; a two-line block in the header on wide screens. */
+function LastUpdated({
   household,
-  importHousehold,
-  busy,
+  className,
 }: {
-  areaId: string;
   household: Household;
-  importHousehold: ReturnType<typeof useImportPdsHousehold>;
-  busy: boolean;
+  className?: string;
 }) {
-  const { t } = useTranslation();
-  const lookup = usePdsLookup(areaId, household.id);
-  const [method, setMethod] = useState<PdsLookupMethod>("aadhaar");
-  const [replaceAddress, setReplaceAddress] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const { preview } = lookup;
-
-  const clearLookup = () => {
-    lookup.clear();
-    importHousehold.reset();
-    setReplaceAddress(false);
-    setSaved(false);
-  };
-
-  const save = () => {
-    if (!preview || busy) return;
-    const confirmation = lookup.buildConfirmation();
-    if (!confirmation) return;
-    importHousehold.mutate(
-      {
-        ...confirmation,
-        ...(replaceAddress ? { address: preview.address } : {}),
-      },
-      {
-        onSuccess: () => {
-          clearLookup();
-          setSaved(true);
-        },
-      },
+  const { t, i18n } = useTranslation();
+  if (!household.modified_date) return null;
+  const when = new Date(household.modified_date);
+  if (Number.isNaN(when.getTime())) return null;
+  const formatted = new Intl.DateTimeFormat(i18n.language, {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(when);
+  const by = household.updated_by;
+  const name = by
+    ? [by.first_name, by.last_name].filter(Boolean).join(" ") || by.username
+    : null;
+  const detail = name
+    ? t("mtm__updated_when_by", { when: formatted, name })
+    : formatted;
+  if (className) {
+    return (
+      <div className={cn("items-start gap-2", className)}>
+        <p className="flex flex-col gap-0.5">
+          <span className="text-xs text-soft-foreground">
+            {t("mtm__last_updated_label")}
+          </span>
+          <span className="text-sm font-medium text-foreground">{detail}</span>
+        </p>
+        <Clock
+          className="mt-0.5 size-4 shrink-0 text-soft-foreground"
+          aria-hidden="true"
+        />
+      </div>
     );
-  };
-
+  }
   return (
-    <div className="flex flex-col gap-3">
-      <Segmented<PdsLookupMethod>
-        label={t("mtm__pds_lookup_method")}
-        value={method}
-        disabled={busy || lookup.isPending}
-        onChange={(value) => {
-          if (!value || value === method) return;
-          clearLookup();
-          setMethod(value);
-        }}
-        options={[
-          { value: "aadhaar", label: t("mtm__survey_use_aadhaar") },
-          { value: "ration-card", label: t("mtm__survey_use_ration_card") },
-        ]}
-      />
-      <PdsHouseholdLookup
-        key={method}
-        lookup={lookup}
-        method={method}
-        disabled={busy}
-        showAddress
-        onClear={clearLookup}
-      >
-        {preview && (
-          <>
-            {preview.address !== household.address && (
-              <label className="flex min-h-11 items-center gap-2 text-sm text-foreground">
-                <input
-                  className="size-4"
-                  type="checkbox"
-                  checked={replaceAddress}
-                  disabled={busy}
-                  onChange={(event) => setReplaceAddress(event.target.checked)}
-                />
-                {t("mtm__pds_replace_address")}
-              </label>
-            )}
-            {importHousehold.error && (
-              <PdsImportError error={importHousehold.error} />
-            )}
-            <Button disabled={busy} onClick={save}>
-              {importHousehold.isPending
-                ? t("mtm__saving")
-                : t("mtm__pds_import")}
-            </Button>
-          </>
-        )}
-      </PdsHouseholdLookup>
-      {saved && !lookup.isPending && !lookup.error && !preview && (
-        <Notice tone="ok">{t("mtm__pds_imported")}</Notice>
-      )}
-    </div>
-  );
-}
-
-function HouseholdSurvey({
-  areaId,
-  household,
-  canManage,
-  canLookupPds,
-}: {
-  areaId: string;
-  household: Household;
-  canManage: boolean;
-  canLookupPds: boolean;
-}) {
-  const members = useMembers(areaId, household.id);
-  const update = useUpdateHousehold(areaId, household.id);
-  const location = useLocationReader();
-  const importHousehold = useImportPdsHousehold(areaId);
-  const busy =
-    update.isPending || location.isReading || importHousehold.isPending;
-  const cardProps = { household, canManage, update, busy };
-
-  return (
-    <>
-      <AddressCard {...cardProps} />
-      <SurveyChecklist household={household} members={members} />
-      <StatusCard {...cardProps} />
-      <LocationCard {...cardProps} location={location} />
-      <PeopleCard
-        areaId={areaId}
-        household={household}
-        canManage={canManage}
-        canLookupPds={canLookupPds}
-        members={members}
-        importHousehold={importHousehold}
-        busy={busy}
-      />
-    </>
+    <p className="text-center text-xs text-soft-foreground @4xl:hidden">
+      {name
+        ? t("mtm__last_updated_by", { when: formatted, name })
+        : t("mtm__last_updated", { when: formatted })}
+    </p>
   );
 }
 
@@ -729,19 +704,24 @@ export default function HouseholdPage({
   areaId: string;
   householdId: string;
 }) {
+  const paths = usePaths();
   const { t } = useTranslation();
   const user = useCurrentUser();
+  // Access is granted on the household's area, so read its permissions.
   const area = useArea(areaId);
   const household = useHousehold(areaId, householdId);
+  const members = useMembers(areaId, householdId);
+  const update = useUpdateHousehold(areaId, householdId);
+  const location = useLocationReader();
   const { canManage, canLookupPds } = householdAccess(area.data, user);
+  const busy = update.isPending || location.isReading;
 
   return (
     <Screen
-      title={t("mtm__household_title")}
-      subtitle={area.data?.name}
+      className="max-w-[70rem]"
       back={{
-        to: paths.area(areaId),
-        label: area.data?.name ?? t("mtm__back"),
+        to: paths.households(),
+        label: t("mtm__households_title"),
       }}
     >
       {household.isLoading && <Spinner label={t("mtm__loading")} />}
@@ -749,20 +729,43 @@ export default function HouseholdPage({
         <ErrorNotice
           error={household.error}
           onRetry={() => household.refetch()}
-          forbidden={t("mtm__no_access_area")}
+          forbidden={t("mtm__no_access_household")}
         />
       )}
       {household.data && (
-        <>
+        // Wide: members on the left, address and location on the right.
+        // A phone keeps one column: address, location, then members.
+        <div className="flex flex-col gap-4 @container">
+          <HouseholdHeader household={household.data} members={members} />
           {area.data && !canManage && <Notice>{t("mtm__view_only")}</Notice>}
-          <HouseholdSurvey
-            key={household.data.id}
-            areaId={areaId}
-            household={household.data}
-            canManage={canManage}
-            canLookupPds={canLookupPds}
-          />
-        </>
+          <div className="flex flex-col gap-4 @4xl:flex-row @4xl:items-start">
+            <div className="flex min-w-0 flex-col gap-4 @4xl:flex-1">
+              <AddressCard
+                household={household.data}
+                canManage={canManage}
+                update={update}
+                busy={busy}
+              />
+              <LocationCard
+                household={household.data}
+                canManage={canManage}
+                update={update}
+                busy={busy}
+                location={location}
+              />
+            </div>
+            <div className="min-w-0 @4xl:order-first @4xl:flex-[1.4]">
+              <MembersCard
+                areaId={areaId}
+                household={household.data}
+                canLookupPds={canLookupPds}
+                members={members}
+                busy={busy}
+              />
+            </div>
+          </div>
+          <LastUpdated household={household.data} />
+        </div>
       )}
     </Screen>
   );
