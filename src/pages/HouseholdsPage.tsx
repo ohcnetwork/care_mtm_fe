@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 
 import { AppLink } from "@/components/AppLink";
 import { ErrorNotice } from "@/components/ErrorNotice";
+import { Pagination } from "@/components/Pagination";
 import { Screen } from "@/components/Screen";
 import { StatusIcon } from "@/components/StatusIcon";
 import { Badge, Spinner } from "@/components/ui/basics";
@@ -18,7 +19,7 @@ import {
 import { Card } from "@/components/ui/care/card";
 import { Frame, FrameFooter, FrameHeader } from "@/components/ui/care/frame";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/care/tabs";
-import { PLUGIN_SLUG } from "@/config";
+import { PAGE_SIZE, PLUGIN_SLUG } from "@/config";
 import {
   useFacilityHouseholdStats,
   useFacilityHouseholds,
@@ -34,9 +35,14 @@ type Filter = "all" | VisitStatus;
 interface ListFilters {
   visitStatus: Filter;
   address: string;
+  page: number;
 }
 
-const DEFAULT_FILTERS: ListFilters = { visitStatus: "all", address: "" };
+const DEFAULT_FILTERS: ListFilters = {
+  visitStatus: "all",
+  address: "",
+  page: 1,
+};
 const FILTERS: Filter[] = ["all", "not_visited", "not_verified", "verified"];
 
 /** A full 12-digit number is a smart card; anything else searches addresses. */
@@ -127,23 +133,30 @@ export default function HouseholdsPage({ facilityId }: { facilityId: string }) {
     username,
     facilityId,
   ];
-  const [filters, setFilters] = useState<ListFilters>(
-    () => queryClient.getQueryData<ListFilters>(filtersKey) ?? DEFAULT_FILTERS,
-  );
-  const applyFilters = (next: ListFilters) => {
+  const [filters, setFilters] = useState<ListFilters>(() => ({
+    ...DEFAULT_FILTERS,
+    ...queryClient.getQueryData<Partial<ListFilters>>(filtersKey),
+  }));
+  const applyFilters = (changes: Partial<ListFilters>) => {
+    // A new search or filter starts again from the first page.
+    const next = { ...filters, page: 1, ...changes };
     setFilters(next);
     // Keep the filters when staff open a household and come back.
     if (username) queryClient.setQueryData(filtersKey, next);
   };
 
-  const households = useFacilityHouseholds(facilityId, {
-    ...searchParams(filters.address),
-    visit_status:
-      filters.visitStatus === "all" ? undefined : filters.visitStatus,
-  });
+  const households = useFacilityHouseholds(
+    facilityId,
+    {
+      ...searchParams(filters.address),
+      visit_status:
+        filters.visitStatus === "all" ? undefined : filters.visitStatus,
+    },
+    filters.page,
+  );
   const stats = useFacilityHouseholdStats(facilityId);
-  const rows = households.data?.pages.flatMap((page) => page.results) ?? [];
-  const total = households.data?.pages.at(-1)?.count;
+  const rows = households.data?.results ?? [];
+  const total = households.data?.count;
   const isFiltered =
     filters.visitStatus !== "all" || filters.address.trim() !== "";
 
@@ -178,7 +191,7 @@ export default function HouseholdsPage({ facilityId }: { facilityId: string }) {
                 className="[&::-webkit-search-cancel-button]:appearance-none"
                 value={filters.address}
                 onChange={(event) =>
-                  applyFilters({ ...filters, address: event.target.value })
+                  applyFilters({ address: event.target.value })
                 }
               />
               {filters.address && (
@@ -187,7 +200,7 @@ export default function HouseholdsPage({ facilityId }: { facilityId: string }) {
                     size="icon-xs"
                     aria-label={t("mtm__household_search_clear")}
                     onClick={() => {
-                      applyFilters({ ...filters, address: "" });
+                      applyFilters({ address: "" });
                     }}
                   >
                     <X aria-hidden="true" />
@@ -199,7 +212,7 @@ export default function HouseholdsPage({ facilityId }: { facilityId: string }) {
           <Tabs
             value={filters.visitStatus}
             onValueChange={(value) =>
-              applyFilters({ ...filters, visitStatus: value as Filter })
+              applyFilters({ visitStatus: value as Filter })
             }
           >
             <TabsList
@@ -225,7 +238,7 @@ export default function HouseholdsPage({ facilityId }: { facilityId: string }) {
         </FrameHeader>
 
         {households.isLoading && <Spinner label={t("mtm__loading")} />}
-        {households.error && !households.isFetchNextPageError && (
+        {households.error && (
           <ErrorNotice
             error={households.error}
             onRetry={() => households.refetch()}
@@ -284,29 +297,14 @@ export default function HouseholdsPage({ facilityId }: { facilityId: string }) {
           </div>
         )}
 
-        {households.isFetchNextPageError && (
-          <ErrorNotice
-            error={households.error}
-            onRetry={() => households.fetchNextPage()}
-          />
-        )}
-        {rows.length > 0 && total !== undefined && (
-          <FrameFooter className="flex-row flex-wrap items-center justify-between gap-2">
-            <span className="text-xs text-muted-foreground">
-              {t("mtm__showing_range", { shown: rows.length, total })}
-            </span>
-            {households.hasNextPage && !households.isFetchNextPageError && (
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={households.isFetchingNextPage}
-                onClick={() => households.fetchNextPage()}
-              >
-                {households.isFetchingNextPage
-                  ? t("mtm__loading")
-                  : t("mtm__load_more_short")}
-              </Button>
-            )}
+        {total !== undefined && total > PAGE_SIZE && (
+          <FrameFooter className="flex-row items-center justify-center">
+            <Pagination
+              page={filters.page}
+              pageSize={PAGE_SIZE}
+              total={total}
+              onChange={(page) => applyFilters({ page })}
+            />
           </FrameFooter>
         )}
       </Frame>

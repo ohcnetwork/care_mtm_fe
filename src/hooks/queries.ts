@@ -1,6 +1,5 @@
 import {
   keepPreviousData,
-  useInfiniteQuery,
   useMutation,
   useQuery,
   useQueryClient,
@@ -55,29 +54,25 @@ export function useFacilityHouseholds(
     smart_card_number?: string;
     visit_status?: VisitStatus;
   },
+  page: number,
 ) {
   const username = useCurrentUser()?.username;
-  return useInfiniteQuery({
-    queryKey: key("facility-households", facilityId, username, filters),
+  return useQuery({
+    queryKey: key("facility-households", facilityId, username, filters, page),
     // As Care FE's query.debounced: each keystroke changes the key, which
     // cancels the waiting request, so only the last search is sent.
-    queryFn: async ({ pageParam, signal }) => {
-      if (pageParam === 0 && (filters.address || filters.smart_card_number)) {
+    queryFn: async ({ signal }) => {
+      if (filters.address || filters.smart_card_number) {
         await wait(SEARCH_DEBOUNCE_MS, signal);
       }
       return API.facilityHouseholds(
         facilityId,
-        { limit: PAGE_SIZE, offset: pageParam, ...filters },
+        { limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE, ...filters },
         signal,
       );
     },
-    // Keep the current list on screen while the next search loads.
+    // Keep the current page on screen while the next one loads.
     placeholderData: keepPreviousData,
-    initialPageParam: 0,
-    getNextPageParam: (lastPage, pages) => {
-      const loaded = pages.reduce((sum, page) => sum + page.results.length, 0);
-      if (lastPage.results.length > 0 && loaded < lastPage.count) return loaded;
-    },
     retry,
   });
 }
