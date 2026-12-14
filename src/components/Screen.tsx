@@ -18,6 +18,7 @@ export function Screen({
   back,
   actions,
   wide = false,
+  className,
   children,
 }: {
   title?: ReactNode;
@@ -25,6 +26,8 @@ export function Screen({
   back?: { to: string; label: string };
   actions?: ReactNode;
   wide?: boolean;
+  /** Overrides the column width, such as a wider `max-w-*`. */
+  className?: string;
   children: ReactNode;
 }) {
   return (
@@ -33,6 +36,7 @@ export function Screen({
         className={cn(
           "mx-auto flex w-full flex-col gap-4 py-2 sm:py-4",
           wide ? "max-w-none" : "max-w-2xl",
+          className,
         )}
       >
         {(back || title) && (

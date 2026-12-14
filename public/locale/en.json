@@ -156,5 +156,7 @@
   "mtm__location_recapture": "Capture again",
   "mtm__forms": "Forms",
   "mtm__search_forms": "Search forms",
-  "mtm__no_forms": "No forms found"
+  "mtm__no_forms": "No forms found",
+  "mtm__last_updated_label": "Last updated",
+  "mtm__updated_when_by": "{{when}} by {{name}}"
 }

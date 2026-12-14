@@ -1,7 +1,7 @@
-import { House } from "lucide-react";
 import { type ReactNode, Suspense, lazy } from "react";
 
 import { HIDDEN_NAV_ITEMS, PLUGIN_SLUG } from "./config";
+import { HouseholdsNavIcon } from "./components/HouseholdsNavIcon";
 
 // Keep this module small: Care FE loads it on every page, for every user.
 const HouseholdsPage = lazy(() => import("./pages/HouseholdsPage"));
@@ -70,7 +70,7 @@ const manifest: Manifest = {
       section: "MTM survey",
       name: "Households",
       url: "mtm/households",
-      icon: <House size={16} aria-hidden="true" />,
+      icon: <HouseholdsNavIcon />,
     },
   ],
   hiddenNavItems: HIDDEN_NAV_ITEMS,

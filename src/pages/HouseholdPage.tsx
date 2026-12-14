@@ -1,5 +1,6 @@
 import {
   ClipboardPen,
+  Clock,
   Crosshair,
   ExternalLink,
   House,
@@ -49,6 +50,7 @@ import { formatPoint, mapsLink } from "@/lib/geo";
 import { usePaths } from "@/lib/paths";
 import { ageFromYear, displayCase } from "@/lib/person";
 import { statusFromTags, tagsForStatus } from "@/lib/status";
+import { cn } from "@/lib/utils";
 import type { Household, HouseholdMember, HouseholdWrite } from "@/types";
 
 type Mark = "verified" | "not_verified";
@@ -100,15 +102,15 @@ function HouseholdHeader({
 
   return (
     <Card className="overflow-hidden p-0">
-      <div className="flex items-center gap-3 p-3">
+      <div className="flex items-center gap-3 p-3 @4xl:p-4">
         <span
           aria-hidden="true"
-          className="flex size-12 shrink-0 items-center justify-center rounded-lg border border-border bg-muted-background text-lg font-bold text-soft-foreground"
+          className="flex size-12 shrink-0 items-center justify-center rounded-lg border border-border bg-muted-background text-lg font-bold text-soft-foreground @4xl:size-14 @4xl:text-xl"
         >
           {head ? initials(head) : <House className="size-6" />}
         </span>
         <div className="flex min-w-0 flex-col gap-0.5">
-          <h1 className="text-lg leading-6 font-semibold break-words text-foreground">
+          <h1 className="text-lg leading-6 font-semibold break-words text-foreground @4xl:text-xl">
             {head
               ? t("mtm__household_of", { name: head })
               : t("mtm__household_title")}
@@ -119,12 +121,16 @@ function HouseholdHeader({
             </p>
           )}
         </div>
+        <LastUpdated
+          household={household}
+          className="ml-auto hidden text-right @4xl:flex"
+        />
       </div>
-      <dl className="border-t border-soft-border bg-soft-background px-3.5">
+      <dl className="border-t border-soft-border bg-soft-background px-3.5 @3xl:grid @3xl:auto-cols-fr @3xl:grid-flow-col @3xl:px-0">
         {rows.map((row) => (
           <div
             key={row.label}
-            className="flex min-h-11 items-center justify-between gap-3 border-b border-soft-border last:border-b-0"
+            className="flex min-h-11 items-center justify-between gap-3 border-b border-soft-border last:border-b-0 @3xl:flex-col @3xl:items-start @3xl:justify-center @3xl:gap-1 @3xl:border-r @3xl:border-b-0 @3xl:px-4 @3xl:py-3 @3xl:last:border-r-0"
           >
             <dt className="text-sm text-soft-foreground">{row.label}</dt>
             <dd className="text-sm font-semibold text-foreground tabular-nums">
@@ -497,17 +503,19 @@ function MemberRow({
         {initials(member.name)}
       </span>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <AppLink
-          to={paths.patient(member.id)}
-          className="self-start text-base font-semibold break-words text-foreground underline underline-offset-3 hover:text-primary-900 focus-visible:outline-2 focus-visible:outline-ring"
-        >
-          {displayCase(member.name)}
-        </AppLink>
-        {member.name_tamil && (
-          <span lang="ta" className="text-sm text-foreground">
-            {member.name_tamil}
-          </span>
-        )}
+        <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <AppLink
+            to={paths.patient(member.id)}
+            className="text-base font-semibold break-words text-foreground underline underline-offset-3 hover:text-primary-900 focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            {displayCase(member.name)}
+          </AppLink>
+          {member.name_tamil && (
+            <span lang="ta" className="text-sm text-muted-foreground">
+              {member.name_tamil}
+            </span>
+          )}
+        </span>
         <span className="text-sm text-muted-foreground">{details}</span>
       </span>
       <FormsDialog
@@ -641,7 +649,14 @@ function MembersCard({
   );
 }
 
-function LastUpdated({ household }: { household: Household }) {
+/** A footer line on a phone; a two-line block in the header on wide screens. */
+function LastUpdated({
+  household,
+  className,
+}: {
+  household: Household;
+  className?: string;
+}) {
   const { t, i18n } = useTranslation();
   if (!household.modified_date) return null;
   const when = new Date(household.modified_date);
@@ -654,8 +669,27 @@ function LastUpdated({ household }: { household: Household }) {
   const name = by
     ? [by.first_name, by.last_name].filter(Boolean).join(" ") || by.username
     : null;
+  const detail = name
+    ? t("mtm__updated_when_by", { when: formatted, name })
+    : formatted;
+  if (className) {
+    return (
+      <div className={cn("items-start gap-2", className)}>
+        <p className="flex flex-col gap-0.5">
+          <span className="text-xs text-soft-foreground">
+            {t("mtm__last_updated_label")}
+          </span>
+          <span className="text-sm font-medium text-foreground">{detail}</span>
+        </p>
+        <Clock
+          className="mt-0.5 size-4 shrink-0 text-soft-foreground"
+          aria-hidden="true"
+        />
+      </div>
+    );
+  }
   return (
-    <p className="text-center text-xs text-soft-foreground">
+    <p className="text-center text-xs text-soft-foreground @4xl:hidden">
       {name
         ? t("mtm__last_updated_by", { when: formatted, name })
         : t("mtm__last_updated", { when: formatted })}
@@ -684,6 +718,7 @@ export default function HouseholdPage({
 
   return (
     <Screen
+      className="max-w-[70rem]"
       back={{
         to: paths.households(),
         label: t("mtm__households_title"),
@@ -698,31 +733,39 @@ export default function HouseholdPage({
         />
       )}
       {household.data && (
-        <>
+        // Wide: members on the left, address and location on the right.
+        // A phone keeps one column: address, location, then members.
+        <div className="flex flex-col gap-4 @container">
           <HouseholdHeader household={household.data} members={members} />
           {area.data && !canManage && <Notice>{t("mtm__view_only")}</Notice>}
-          <AddressCard
-            household={household.data}
-            canManage={canManage}
-            update={update}
-            busy={busy}
-          />
-          <LocationCard
-            household={household.data}
-            canManage={canManage}
-            update={update}
-            busy={busy}
-            location={location}
-          />
-          <MembersCard
-            areaId={areaId}
-            household={household.data}
-            canLookupPds={canLookupPds}
-            members={members}
-            busy={busy}
-          />
+          <div className="flex flex-col gap-4 @4xl:flex-row @4xl:items-start">
+            <div className="flex min-w-0 flex-col gap-4 @4xl:flex-1">
+              <AddressCard
+                household={household.data}
+                canManage={canManage}
+                update={update}
+                busy={busy}
+              />
+              <LocationCard
+                household={household.data}
+                canManage={canManage}
+                update={update}
+                busy={busy}
+                location={location}
+              />
+            </div>
+            <div className="min-w-0 @4xl:order-first @4xl:flex-[1.4]">
+              <MembersCard
+                areaId={areaId}
+                household={household.data}
+                canLookupPds={canLookupPds}
+                members={members}
+                busy={busy}
+              />
+            </div>
+          </div>
           <LastUpdated household={household.data} />
-        </>
+        </div>
       )}
     </Screen>
   );
