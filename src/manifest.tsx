@@ -1,13 +1,14 @@
-import { type ReactNode, Suspense, lazy } from "react";
+import { type ReactNode, Suspense } from "react";
 
 import { HIDDEN_NAV_ITEMS, PLUGIN_SLUG } from "./config";
+import { lazyPage } from "./lib/lazyPage";
 import { HouseholdsNavIcon, PeopleNavIcon } from "./components/NavIcons";
 
 // Keep this module small: Care FE loads it on every page, for every user.
-const HouseholdsPage = lazy(() => import("./pages/HouseholdsPage"));
-const HouseholdPage = lazy(() => import("./pages/HouseholdPage"));
-const AddPersonPage = lazy(() => import("./pages/AddPersonPage"));
-const PeoplePage = lazy(() => import("./pages/PeoplePage"));
+const HouseholdsPage = lazyPage(() => import("./pages/HouseholdsPage"));
+const HouseholdPage = lazyPage(() => import("./pages/HouseholdPage"));
+const AddPersonPage = lazyPage(() => import("./pages/AddPersonPage"));
+const PeoplePage = lazyPage(() => import("./pages/PeoplePage"));
 
 /**
  * Mirrors of the host contract in care_fe/src/pluginTypes.ts (Care FE 3.1.0).

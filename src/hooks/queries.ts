@@ -1,6 +1,7 @@
 import {
   keepPreviousData,
   useMutation,
+  useQueries,
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -281,5 +282,17 @@ export function useIdentifierConfigs() {
     queryFn: () => API.identifierConfigs(),
     staleTime: Infinity,
     retry,
+  });
+}
+
+/** Tags by id, as Care FE names the tags in a list filter's URL. */
+export function useTagsByIds(ids: string[]) {
+  return useQueries({
+    queries: ids.map((id) => ({
+      queryKey: key("tag", id),
+      queryFn: () => API.tag(id),
+      staleTime: Infinity,
+      retry,
+    })),
   });
 }

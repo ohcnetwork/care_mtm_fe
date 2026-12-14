@@ -16,6 +16,10 @@ import { AppLink } from "@/components/AppLink";
 import { ErrorNotice } from "@/components/ErrorNotice";
 import { FormsDialog } from "@/components/FormsDialog";
 import { ImportDrawer } from "@/components/ImportDrawer";
+import {
+  HouseholdPageSkeleton,
+  MemberRowsSkeleton,
+} from "@/components/Skeletons";
 import { Screen } from "@/components/Screen";
 import { StatusIcon } from "@/components/StatusIcon";
 import {
@@ -23,7 +27,6 @@ import {
   Card,
   Field,
   Notice,
-  Spinner,
   textareaClass,
 } from "@/components/ui/basics";
 import { Button, buttonClass } from "@/components/ui/button";
@@ -579,7 +582,7 @@ function MembersCard({
         )}
       </div>
 
-      {members.isLoading && <Spinner label={t("mtm__loading")} />}
+      {members.isLoading && <MemberRowsSkeleton />}
       {members.error && (
         <div className="px-3.5 pb-3">
           <ErrorNotice
@@ -718,7 +721,7 @@ export default function HouseholdPage({
         label: t("mtm__households_title"),
       }}
     >
-      {household.isLoading && <Spinner label={t("mtm__loading")} />}
+      {household.isLoading && <HouseholdPageSkeleton />}
       {household.error && (
         <ErrorNotice
           error={household.error}
