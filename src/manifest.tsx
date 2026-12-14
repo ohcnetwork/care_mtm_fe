@@ -1,12 +1,13 @@
 import { type ReactNode, Suspense, lazy } from "react";
 
 import { HIDDEN_NAV_ITEMS, PLUGIN_SLUG } from "./config";
-import { HouseholdsNavIcon } from "./components/HouseholdsNavIcon";
+import { HouseholdsNavIcon, PeopleNavIcon } from "./components/NavIcons";
 
 // Keep this module small: Care FE loads it on every page, for every user.
 const HouseholdsPage = lazy(() => import("./pages/HouseholdsPage"));
 const HouseholdPage = lazy(() => import("./pages/HouseholdPage"));
 const AddPersonPage = lazy(() => import("./pages/AddPersonPage"));
+const PeoplePage = lazy(() => import("./pages/PeoplePage"));
 
 /**
  * Mirrors of the host contract in care_fe/src/pluginTypes.ts (Care FE 3.1.0).
@@ -37,11 +38,14 @@ const page = (node: ReactNode) => <Suspense fallback={null}>{node}</Suspense>;
 
 // Keep in step with lib/paths.ts.
 const BASE = "/facility/:facilityId/mtm/households";
+const PEOPLE = "/facility/:facilityId/mtm/people";
 
 const manifest: Manifest = {
   plugin: PLUGIN_SLUG,
   // Under a facility, so Care FE keeps its sidebar on screen.
   routes: {
+    [PEOPLE]: ({ facilityId }) =>
+      page(<PeoplePage key={facilityId} facilityId={facilityId} />),
     [BASE]: ({ facilityId }) =>
       page(<HouseholdsPage key={facilityId} facilityId={facilityId} />),
     [`${BASE}/:areaId/:householdId`]: ({ areaId, householdId }) =>
@@ -71,6 +75,12 @@ const manifest: Manifest = {
       name: "Households",
       url: "mtm/households",
       icon: <HouseholdsNavIcon />,
+    },
+    {
+      id: `${PLUGIN_SLUG}.people`,
+      name: "People",
+      url: "mtm/people",
+      icon: <PeopleNavIcon />,
     },
   ],
   hiddenNavItems: HIDDEN_NAV_ITEMS,

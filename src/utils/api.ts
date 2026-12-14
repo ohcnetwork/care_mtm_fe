@@ -5,19 +5,25 @@ import type {
   Household,
   HouseholdMember,
   HouseholdWrite,
+  IdentifierConfig,
   Paginated,
   PdsHouseholdImport,
   PdsHouseholdPreview,
   Person,
+  PeopleFilters,
   PersonCreate,
+  PersonLink,
   QuestionnaireSummary,
+  TagOption,
   VisitStatus,
 } from "@/types";
 
 const STAFF_TOKEN_KEY = "care_access_token";
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
-type Query = Record<string, string | number | boolean | undefined | null>;
+type QueryValue = string | number | boolean | undefined | null;
+/** An array repeats the key, as Django REST framework reads list filters. */
+type Query = Record<string, QueryValue | string[]>;
 
 export class ApiError extends Error {
   status: number;
@@ -104,8 +110,10 @@ async function request<T>(
   if (query) {
     const search = new URLSearchParams();
     for (const [key, value] of Object.entries(query)) {
-      if (value !== undefined && value !== null && value !== "") {
-        search.append(key, String(value));
+      for (const item of Array.isArray(value) ? value : [value]) {
+        if (item !== undefined && item !== null && item !== "") {
+          search.append(key, String(item));
+        }
       }
     }
     const qs = search.toString();
@@ -250,6 +258,63 @@ export const API = {
     request<null>(
       `${households(areaId)}/${householdId}/patients/${personId}/`,
       "PUT",
+    ),
+
+  /** People whose primary facility is this one. */
+  people: (
+    facilityId: string,
+    filters: PeopleFilters & { limit: number; offset: number },
+    signal?: AbortSignal,
+  ) =>
+    request<Paginated<PersonLink>>(
+      `${HOUSEHOLD_API}/people/`,
+      "GET",
+      undefined,
+      {
+        facility: facilityId,
+        limit: filters.limit,
+        offset: filters.offset,
+        ordering: filters.ordering,
+        name: filters.name,
+        identifier_config: filters.identifierConfig,
+        identifier: filters.identifier,
+        tags: filters.tags,
+        tags_behavior: filters.tags.length > 1 ? filters.tagsBehavior : "any",
+      },
+      { signal },
+    ),
+
+  /** Care's active instance-level patient identifier configs. */
+  identifierConfigs: () =>
+    request<Paginated<IdentifierConfig>>(
+      `${CORE_API}/patient_identifier_config/`,
+      "GET",
+      undefined,
+      { status: "active", limit: 50 },
+    ),
+
+  /** Active patient tags of this facility and the instance, as Care FE's tag filter lists them. */
+  patientTags: (
+    facilityId: string,
+    { display, parent }: { display?: string; parent?: string },
+    options?: Pick<RequestInit, "signal">,
+  ) =>
+    request<Paginated<TagOption>>(
+      `${CORE_API}/tag_config/`,
+      "GET",
+      undefined,
+      {
+        resource: "patient",
+        status: "active",
+        facility: facilityId,
+        display: display || undefined,
+        // As Care FE: a group's children, the matches at any level, or the
+        // top level.
+        parent,
+        parent_is_null: parent || display ? undefined : true,
+        limit: 50,
+      },
+      options,
     ),
 
   /** Active patient forms available in this facility, as Care FE lists them. */

@@ -35,6 +35,7 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from "@/components/ui/care/empty";
+import { Avatar } from "@/components/ui/care/person-avatar";
 import { Segmented } from "@/components/ui/segmented";
 import {
   useArea,
@@ -60,15 +61,6 @@ interface CardProps {
   canManage: boolean;
   update: ReturnType<typeof useUpdateHousehold>;
   busy: boolean;
-}
-
-function initials(name: string) {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("");
 }
 
 /** PDS names the head of the family with this relationship. */
@@ -103,12 +95,18 @@ function HouseholdHeader({
   return (
     <Card className="overflow-hidden p-0">
       <div className="flex items-center gap-3 p-3 @4xl:p-4">
-        <span
-          aria-hidden="true"
-          className="flex size-12 shrink-0 items-center justify-center rounded-lg border border-border bg-muted-background text-lg font-bold text-soft-foreground @4xl:size-14 @4xl:text-xl"
-        >
-          {head ? initials(head) : <House className="size-6" />}
-        </span>
+        {head ? (
+          <div aria-hidden="true" className="size-12 shrink-0 @4xl:size-14">
+            <Avatar name={head} className="rounded-lg" />
+          </div>
+        ) : (
+          <span
+            aria-hidden="true"
+            className="flex size-12 shrink-0 items-center justify-center rounded-lg border border-border bg-muted-background text-soft-foreground @4xl:size-14"
+          >
+            <House className="size-6" />
+          </span>
+        )}
         <div className="flex min-w-0 flex-col gap-0.5">
           <h1 className="text-lg leading-6 font-semibold break-words text-foreground @4xl:text-xl">
             {head
@@ -496,12 +494,9 @@ function MemberRow({
 
   return (
     <li className="flex items-center gap-3 border-t border-soft-border px-3.5 py-3">
-      <span
-        aria-hidden="true"
-        className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-muted-background text-sm font-bold text-soft-foreground"
-      >
-        {initials(member.name)}
-      </span>
+      <div aria-hidden="true" className="size-10 shrink-0">
+        <Avatar name={displayCase(member.name)} className="rounded-lg" />
+      </div>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <AppLink
@@ -523,13 +518,12 @@ function MemberRow({
         trigger={
           <Button
             variant="outline"
-            size="icon"
             aria-label={t("mtm__open_forms", {
               name: displayCase(member.name),
             })}
-            title={t("mtm__open_forms", { name: displayCase(member.name) })}
           >
             <ClipboardPen aria-hidden="true" />
+            {t("mtm__forms")}
           </Button>
         }
       />

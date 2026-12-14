@@ -1,0 +1,95 @@
+import {
+  ChevronLeft,
+  ChevronRight,
+  ChevronsLeft,
+  ChevronsRight,
+} from "lucide-react";
+import { useTranslation } from "react-i18next";
+
+import { Button } from "./ui/button";
+
+/** Pages shown either side of the current one. */
+const SPREAD = 2;
+
+/**
+ * Care FE's list pagination: first, previous, page numbers, next and last on
+ * wide screens; previous and next at either end on a phone. Hidden when
+ * everything fits on one page.
+ */
+export function Pagination({
+  page,
+  pageSize,
+  total,
+  onChange,
+}: {
+  page: number;
+  pageSize: number;
+  total: number;
+  onChange: (page: number) => void;
+}) {
+  const { t } = useTranslation();
+  const last = Math.max(1, Math.ceil(total / pageSize));
+  if (last <= 1) return null;
+
+  const start = Math.max(1, Math.min(page - SPREAD, last - SPREAD * 2));
+  const end = Math.min(last, start + SPREAD * 2);
+  const pages = Array.from({ length: end - start + 1 }, (_, i) => start + i);
+
+  const nav = (
+    target: number,
+    label: string,
+    icon: React.ReactNode,
+    className?: string,
+  ) => (
+    <Button
+      variant="ghost"
+      size="icon"
+      className={className}
+      aria-label={label}
+      title={label}
+      disabled={target < 1 || target > last || target === page}
+      onClick={() => onChange(target)}
+    >
+      {icon}
+    </Button>
+  );
+
+  return (
+    <nav
+      aria-label={t("mtm__pagination")}
+      className="flex w-full items-center justify-between gap-1 sm:w-auto sm:justify-center"
+    >
+      {nav(
+        1,
+        t("mtm__page_first"),
+        <ChevronsLeft aria-hidden="true" />,
+        "hidden sm:inline-flex",
+      )}
+      {nav(
+        page - 1,
+        t("mtm__page_previous"),
+        <ChevronLeft aria-hidden="true" />,
+      )}
+      {pages.map((number) => (
+        <Button
+          key={number}
+          variant={number === page ? "outline" : "ghost"}
+          size="icon"
+          className="hidden tabular-nums sm:inline-flex"
+          aria-label={t("mtm__page_go", { page: number })}
+          aria-current={number === page ? "page" : undefined}
+          onClick={() => onChange(number)}
+        >
+          {number}
+        </Button>
+      ))}
+      {nav(page + 1, t("mtm__page_next"), <ChevronRight aria-hidden="true" />)}
+      {nav(
+        last,
+        t("mtm__page_last"),
+        <ChevronsRight aria-hidden="true" />,
+        "hidden sm:inline-flex",
+      )}
+    </nav>
+  );
+}

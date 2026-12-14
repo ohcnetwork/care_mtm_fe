@@ -4,6 +4,10 @@ export const PLUGIN_SLUG = "care_mtm_fe";
 /** Household API of the care_tn backend plug (ohcnetwork/tn_mtm). */
 export const HOUSEHOLD_API = "/api/care_tn";
 
+/** Care's identifier configs the people search uses, matched by system. */
+export const SMART_CARD_SYSTEM = "urn:care_tn:pds:smart-card";
+export const PHONE_SYSTEM = "system.care.ohc.network/patient-phone-number";
+
 /** Core Care API. */
 export const CORE_API = "/api/v1";
 
@@ -22,7 +26,7 @@ export const STATUS_TAGS = {
   not_verified: "Visited, not verified",
 } as const;
 
-export const PAGE_SIZE = 20;
+export const PAGE_SIZE = 14;
 
 /**
  * Sidebar links this deployment does not need for MTM field work. Care FE

@@ -181,3 +181,63 @@ describe("household survey searches", () => {
     });
   });
 });
+
+describe("people list request", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  const stub = () => {
+    const fetch = vi.fn().mockImplementation(() => new Response("{}"));
+    vi.stubGlobal("fetch", fetch);
+    vi.stubGlobal("window", { CARE_API_URL: "https://care.example" });
+    vi.stubGlobal("localStorage", { getItem: () => "staff-token" });
+    return fetch;
+  };
+  const query = (fetch: ReturnType<typeof vi.fn>, call: number) =>
+    new URL(fetch.mock.calls[call][0] as string).searchParams;
+
+  it("repeats tags and sends their behaviour only for two or more", async () => {
+    const fetch = stub();
+    const base = { ordering: "-modified_date", limit: 20, offset: 0 } as const;
+
+    await API.people("facility", {
+      ...base,
+      tags: ["t1", "t2"],
+      tagsBehavior: "all",
+    });
+    await API.people("facility", {
+      ...base,
+      tags: ["t1"],
+      tagsBehavior: "all",
+    });
+
+    expect(query(fetch, 0).getAll("tags")).toEqual(["t1", "t2"]);
+    expect(query(fetch, 0).get("tags_behavior")).toBe("all");
+    expect(query(fetch, 1).get("tags_behavior")).toBe("any");
+    expect(query(fetch, 0).get("facility")).toBe("facility");
+  });
+
+  it("sends a name or an identifier search, and leaves out empty ones", async () => {
+    const fetch = stub();
+    const base = {
+      ordering: "-created_date" as const,
+      tags: [],
+      tagsBehavior: "any" as const,
+      limit: 20,
+      offset: 40,
+    };
+
+    await API.people("facility", { ...base, name: "sush" });
+    await API.people("facility", {
+      ...base,
+      identifierConfig: "card-config",
+      identifier: "333945892513",
+    });
+
+    expect(query(fetch, 0).get("name")).toBe("sush");
+    expect(query(fetch, 0).has("identifier")).toBe(false);
+    expect(query(fetch, 0).has("tags")).toBe(false);
+    expect(query(fetch, 1).get("identifier_config")).toBe("card-config");
+    expect(query(fetch, 1).get("identifier")).toBe("333945892513");
+    expect(query(fetch, 1).get("offset")).toBe("40");
+  });
+});
