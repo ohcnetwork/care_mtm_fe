@@ -1,4 +1,4 @@
-import { CreditCard, FolderOpen, MapPin, Search, X } from "lucide-react";
+import { CreditCard, FolderOpen, MapPin, Plus, Search, X } from "lucide-react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
 
@@ -21,10 +21,13 @@ import { Frame, FrameHeader } from "@/components/ui/care/frame";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/care/tabs";
 import { PAGE_SIZE } from "@/config";
 import {
+  useFacility,
   useFacilityHouseholdStats,
   useFacilityHouseholds,
 } from "@/hooks/queries";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { readPage, useUrlParams } from "@/hooks/useUrlParams";
+import { canAddHousehold } from "@/lib/area";
 import { mapsLink } from "@/lib/geo";
 import { usePaths } from "@/lib/paths";
 import { displayCase } from "@/lib/person";
@@ -119,6 +122,9 @@ function HouseholdCard({ household }: { household: Household }) {
 /** The households of the facility in the URL: the app's only list. */
 export default function HouseholdsPage({ facilityId }: { facilityId: string }) {
   const { t } = useTranslation();
+  const paths = usePaths();
+  const user = useCurrentUser();
+  const facility = useFacility(facilityId);
   const searchId = useId();
   // In the URL, as Care FE's lists: ?status=verified&search=…&page=2.
   const { params, setParams } = useUrlParams();
@@ -159,6 +165,8 @@ export default function HouseholdsPage({ facilityId }: { facilityId: string }) {
   const total = households.data?.count;
   const isFiltered =
     filters.visitStatus !== "all" || filters.address.trim() !== "";
+  // Hidden until the facility says the user may add; the backend still checks.
+  const canAdd = canAddHousehold(facility.data, user);
 
   return (
     <Screen
@@ -172,6 +180,17 @@ export default function HouseholdsPage({ facilityId }: { facilityId: string }) {
             </Badge>
           )}
         </span>
+      }
+      actions={
+        canAdd && (
+          <AppLink
+            to={paths.newHousehold()}
+            className={buttonClass("primary", "md")}
+          >
+            <Plus aria-hidden="true" />
+            {t("mtm__new_household")}
+          </AppLink>
+        )
       }
     >
       <Frame>

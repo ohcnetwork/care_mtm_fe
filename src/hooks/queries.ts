@@ -11,6 +11,7 @@ import { PAGE_SIZE, PLUGIN_SLUG } from "@/config";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import type {
   Household,
+  HouseholdCreate,
   HouseholdWrite,
   PdsHouseholdImport,
   PeopleFilters,
@@ -49,6 +50,17 @@ export function useArea(areaId: string) {
   });
 }
 
+/** A facility, with the user's permissions in it. */
+export function useFacility(facilityId: string) {
+  return useQuery({
+    queryKey: key("facility", facilityId),
+    queryFn: () => API.facility(facilityId),
+    enabled: !!facilityId,
+    staleTime: 60_000,
+    retry,
+  });
+}
+
 /**
  * The household's facility, with the user's permissions in it, when the page
  * is inside that facility: care_tn lets a role there act on the household.
@@ -62,13 +74,7 @@ export function useHouseholdFacility(
   };
   // Fetched alongside the household rather than after it: every household
   // page in a facility reads the same facility, so it is usually cached.
-  const facility = useQuery({
-    queryKey: key("facility", facilityId),
-    queryFn: () => API.facility(facilityId),
-    enabled: !!facilityId,
-    staleTime: 60_000,
-    retry,
-  });
+  const facility = useFacility(facilityId);
   // Its roles count only for a household of this facility.
   const applies = !!facilityId && household?.facility === facilityId;
   return {
@@ -153,6 +159,32 @@ function useRefreshLists() {
     client.invalidateQueries({ queryKey: key("facility-households") });
 }
 
+/** Adds a household to a facility, in one of the areas it can register in. */
+export function useCreateHousehold(facilityId: string) {
+  const client = useQueryClient();
+  const refresh = useRefreshLists();
+  return useMutation({
+    mutationFn: (body: HouseholdCreate) =>
+      API.createFacilityHousehold(facilityId, body),
+    networkMode: "always",
+    retry: false,
+    onSuccess: (household) => {
+      // The household page opens next; it need not fetch it again.
+      client.setQueryData(
+        key("household", household.organization, household.id),
+        household,
+      );
+      return Promise.all([
+        refresh(),
+        // The area picker lists areas with their household counts.
+        client.invalidateQueries({
+          queryKey: key("facility-areas", facilityId),
+        }),
+      ]);
+    },
+  });
+}
+
 export function useImportPdsHousehold(areaId: string) {
   const client = useQueryClient();
   const refresh = useRefreshLists();
@@ -203,37 +235,47 @@ export function useAddMember(areaId: string, householdId: string) {
   });
 }
 
-/** The person was registered but could not be linked to the household. */
-export class LinkFailedError extends Error {
-  personName: string;
-
-  constructor(personName: string) {
-    super("Registered, but not linked to the household");
-    this.name = "LinkFailedError";
-    this.personName = personName;
-  }
-}
-
-/** Registers a person in Care, then links them to the household. */
+/**
+ * Registers a person in Care and adds them to the household. care_tn does
+ * both in one transaction, so a failure leaves no one half registered.
+ */
 export function useCreateMember(areaId: string, householdId: string) {
   const client = useQueryClient();
+  const refresh = useRefreshLists();
   return useMutation({
+    mutationFn: (body: PersonCreate) =>
+      API.createMember(areaId, householdId, body),
     networkMode: "always",
     retry: false,
-    mutationFn: async (body: PersonCreate) => {
-      const person = await API.createPerson(body);
-      try {
-        await API.addMember(areaId, householdId, person.id);
-      } catch {
-        // The person now exists in Care. Say so, or a retry makes a duplicate.
-        throw new LinkFailedError(person.name);
-      }
-      return person;
-    },
     onSuccess: () =>
-      client.invalidateQueries({
-        queryKey: key("members", areaId, householdId),
-      }),
+      Promise.all([
+        client.invalidateQueries({
+          queryKey: key("members", areaId, householdId),
+        }),
+        // The new member can become the family head, which lists show.
+        client.invalidateQueries({
+          queryKey: key("household", areaId, householdId),
+        }),
+        refresh(),
+      ]),
+  });
+}
+
+/**
+ * The areas a facility can register households in: debounced, cancelled by
+ * the next keystroke. Without a search, the areas it already has households in.
+ */
+export function useFacilityAreas(facilityId: string, search: string) {
+  const text = search.trim();
+  return useQuery({
+    queryKey: key("facility-areas", facilityId, text),
+    queryFn: async ({ signal }) => {
+      if (text) await wait(SEARCH_DEBOUNCE_MS, signal);
+      return API.facilityAreas(facilityId, text, { signal });
+    },
+    enabled: !!facilityId,
+    placeholderData: keepPreviousData,
+    retry,
   });
 }
 

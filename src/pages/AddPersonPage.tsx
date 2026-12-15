@@ -16,7 +16,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
 import {
-  LinkFailedError,
   useAddMember,
   useArea,
   useCreateMember,
@@ -42,21 +41,19 @@ function FindPerson({
   add,
   onAdded,
   onSwitch,
-  registeredName,
 }: {
   areaId: string;
   householdId: string;
   add: ReturnType<typeof useAddMember>;
   onAdded: (name: string, keepAdding: boolean) => void;
   onSwitch: () => void;
-  registeredName?: string;
 }) {
   const { t } = useTranslation();
-  const [text, setText] = useState(registeredName ?? "");
+  const [text, setText] = useState("");
   const [query, setQuery] = useState<{
     name?: string;
     phone_number?: string;
-  } | null>(registeredName ? { name: registeredName } : null);
+  } | null>(null);
   const [tooShort, setTooShort] = useState(false);
   const [keepAdding, setKeepAdding] = useState(false);
   const [addedIds, setAddedIds] = useState<string[]>([]);
@@ -135,15 +132,13 @@ function FindPerson({
         people.data.results.length === 0 && (
           <Notice>
             <p>{t("mtm__find_none")}</p>
-            {!registeredName && (
-              <Button variant="outline" className="mt-2" onClick={onSwitch}>
-                {t("mtm__new_person")}
-              </Button>
-            )}
+            <Button variant="outline" className="mt-2" onClick={onSwitch}>
+              {t("mtm__new_person")}
+            </Button>
           </Notice>
         )}
 
-      {!!people.data?.results.length && !registeredName && (
+      {!!people.data?.results.length && (
         <label className="flex min-h-11 items-center gap-2 px-1 text-sm font-medium text-foreground">
           <input
             type="checkbox"
@@ -223,12 +218,10 @@ function FindPerson({
 }
 
 function NewPerson({
-  areaId,
   address,
   create,
   onAdded,
 }: {
-  areaId: string;
   address: string;
   create: ReturnType<typeof useCreateMember>;
   onAdded: (name: string, keepAdding: boolean) => void;
@@ -283,7 +276,6 @@ function NewPerson({
         age: parsedAge,
         phone_number: mobile,
         address,
-        geo_organization: areaId,
       },
       {
         onSuccess: (person) => {
@@ -412,14 +404,12 @@ export default function AddPersonPage({
   const [mode, setMode] = useState<Mode>("find");
   const facility = useHouseholdFacility(household.data);
   const { canManage } = householdAccess(area.data, user, facility.data);
-  const registrationError =
-    create.error instanceof LinkFailedError ? create.error : null;
   const back = paths.household(areaId, householdId);
   const done = () => go(back, { replace: true });
   const changeMode = (next: Mode) => {
     if (next === mode || add.isPending || create.isPending) return;
     add.reset();
-    if (!registrationError) create.reset();
+    create.reset();
     setMode(next);
   };
   const onAdded = (name: string, keepAdding: boolean) => {
@@ -463,24 +453,6 @@ export default function AddPersonPage({
               { value: "new", label: t("mtm__new_person") },
             ]}
           />
-          {registrationError && (
-            <Notice tone="warn" title={t("mtm__link_failed_title")}>
-              <p>
-                {t("mtm__link_failed_body", {
-                  name: registrationError.personName,
-                })}
-              </p>
-              {mode === "new" && (
-                <Button
-                  variant="outline"
-                  className="mt-2"
-                  onClick={() => changeMode("find")}
-                >
-                  {t("mtm__find_registered_person")}
-                </Button>
-              )}
-            </Notice>
-          )}
           {mode === "find" ? (
             <FindPerson
               areaId={areaId}
@@ -488,17 +460,13 @@ export default function AddPersonPage({
               add={add}
               onAdded={onAdded}
               onSwitch={() => changeMode("new")}
-              registeredName={registrationError?.personName}
             />
           ) : (
-            !registrationError && (
-              <NewPerson
-                areaId={areaId}
-                address={household.data.address}
-                create={create}
-                onAdded={onAdded}
-              />
-            )
+            <NewPerson
+              address={household.data.address}
+              create={create}
+              onAdded={onAdded}
+            />
           )}
         </>
       )}

@@ -76,6 +76,27 @@ export interface FacilityHouseholdStats {
   not_visited: number;
 }
 
+/** A government area a facility can register households in. */
+export interface AreaOption {
+  id: string;
+  /** Names repeat across panchayats, so show it with `parents`. */
+  name: string;
+  /** From below the facility's own area down to this area's parent. */
+  parents: string[];
+  /** The facility's households already in this area. */
+  households: number;
+}
+
+export interface HouseholdCreate {
+  /** An AreaOption id. */
+  organization: string;
+  address: string;
+  /** Both or neither. */
+  latitude?: number | null;
+  longitude?: number | null;
+  tags?: string[];
+}
+
 export interface HouseholdWrite {
   address?: string;
   tags?: string[];
@@ -122,13 +143,13 @@ export interface Person extends HouseholdMember {
 
 export type Gender = "male" | "female" | "transgender" | "non_binary";
 
+/** Care's patient create body. care_tn gives the person the household's area. */
 export interface PersonCreate {
   name: string;
   gender: Gender;
   phone_number: string;
   age: number;
   address: string;
-  geo_organization: string;
 }
 
 export interface CurrentUser {
