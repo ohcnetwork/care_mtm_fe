@@ -6,6 +6,7 @@ import {
   House,
   MapPin,
   Pencil,
+  Plus,
 } from "lucide-react";
 import { Map, Marker } from "pigeon-maps";
 import { type FormEvent, useEffect, useRef, useState } from "react";
@@ -544,17 +545,20 @@ function MemberRow({
 function MembersCard({
   areaId,
   household,
+  canManage,
   canLookupPds,
   members,
   busy,
 }: {
   areaId: string;
   household: Household;
+  canManage: boolean;
   canLookupPds: boolean;
   members: ReturnType<typeof useMembers>;
   busy: boolean;
 }) {
   const { t } = useTranslation();
+  const paths = usePaths();
   const importHousehold = useImportPdsHousehold(areaId);
   const [importing, setImporting] = useState(false);
   const smartCard = household.smart_card_number || undefined;
@@ -615,9 +619,6 @@ function MembersCard({
         </ul>
       )}
 
-      {/* "Add a person" is hidden for now; it may come back. To show it,
-          pass `canManage` to this card again, add `const paths = usePaths()`
-          and import `Plus`.
       {canManage && (
         <div className="border-t border-soft-border bg-soft-background px-3.5 py-3">
           <AppLink
@@ -633,7 +634,6 @@ function MembersCard({
           </AppLink>
         </div>
       )}
-      */}
 
       {canLookupPds && (
         <ImportDrawer
@@ -770,6 +770,7 @@ export default function HouseholdPage({
               <MembersCard
                 areaId={areaId}
                 household={household.data}
+                canManage={canManage}
                 canLookupPds={canLookupPds}
                 members={members}
                 busy={busy}

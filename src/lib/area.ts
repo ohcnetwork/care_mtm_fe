@@ -25,3 +25,15 @@ export function householdAccess(
       canManageInArea && (superuser || inArea.includes(CAN_LOOKUP_PDS)),
   };
 }
+
+/**
+ * Whether the user can add households to a facility. care_tn takes a manage
+ * role in any of the facility's organizations, which Care's facility detail
+ * sums up in its permissions.
+ */
+export function canAddHousehold(
+  facility: Pick<FacilityAccess, "permissions"> | undefined,
+  user: CurrentUser | undefined,
+) {
+  return !!user?.is_superuser || !!facility?.permissions?.includes(CAN_MANAGE);
+}

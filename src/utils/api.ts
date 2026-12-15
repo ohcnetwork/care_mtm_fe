@@ -1,9 +1,11 @@
 import { CORE_API, HOUSEHOLD_API } from "@/config";
 import type {
   Area,
+  AreaOption,
   FacilityAccess,
   FacilityHouseholdStats,
   Household,
+  HouseholdCreate,
   HouseholdMember,
   HouseholdWrite,
   IdentifierConfig,
@@ -100,6 +102,19 @@ export function readErrorMessage(status: number, data: unknown): string {
   return `Request failed with status ${status}`;
 }
 
+/** The first message of one DRF field error, to show next to that field. */
+export function readFieldError(
+  error: unknown,
+  field: string,
+): string | undefined {
+  if (!(error instanceof ApiError) || error.status !== 400) return;
+  const { data } = error;
+  if (!data || typeof data !== "object") return;
+  const value = (data as Record<string, unknown>)[field];
+  const first = Array.isArray(value) ? value[0] : value;
+  if (typeof first === "string") return first;
+}
+
 async function request<T>(
   path: string,
   method: Method = "GET",
@@ -191,6 +206,30 @@ export const API = {
       { signal },
     ),
 
+  createFacilityHousehold: (facilityId: string, body: HouseholdCreate) =>
+    request<Household>(
+      `${HOUSEHOLD_API}/facilities/${facilityId}/households/`,
+      "POST",
+      body,
+    ),
+
+  /**
+   * The areas a facility can register households in. Without a search, the
+   * areas that already hold its households.
+   */
+  facilityAreas: (
+    facilityId: string,
+    search: string,
+    options?: Pick<RequestInit, "signal">,
+  ) =>
+    request<Paginated<AreaOption>>(
+      `${HOUSEHOLD_API}/facilities/${facilityId}/areas/`,
+      "GET",
+      undefined,
+      { search, limit: 20 },
+      options,
+    ),
+
   facilityHouseholdStats: (facilityId: string, signal?: AbortSignal) =>
     request<FacilityHouseholdStats>(
       `${HOUSEHOLD_API}/facilities/${facilityId}/households/stats/`,
@@ -262,6 +301,14 @@ export const API = {
     request<null>(
       `${households(areaId)}/${householdId}/patients/${personId}/`,
       "PUT",
+    ),
+
+  /** Registers a person in Care and adds them to the household, in one go. */
+  createMember: (areaId: string, householdId: string, body: PersonCreate) =>
+    request<HouseholdMember>(
+      `${households(areaId)}/${householdId}/patients/`,
+      "POST",
+      body,
     ),
 
   /** People whose primary facility is this one. */
@@ -354,7 +401,4 @@ export const API = {
       limit: 10,
       ...query,
     }),
-
-  createPerson: (body: PersonCreate) =>
-    request<Person>(`${CORE_API}/patient/`, "POST", body),
 };
