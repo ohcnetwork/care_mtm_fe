@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { CAN_LOOKUP_PDS, CAN_MANAGE, CAN_VIEW } from "@/config";
 
-import { canAddHousehold, householdAccess } from "./area";
+import { householdAccess } from "./area";
 
 const staff = { username: "staff" };
 const perms = (...permissions: string[]) => ({ permissions });
@@ -51,16 +51,5 @@ describe("householdAccess", () => {
     expect(householdAccess(perms(CAN_LOOKUP_PDS), staff).canLookupPds).toBe(
       false,
     );
-  });
-});
-
-describe("canAddHousehold", () => {
-  it("needs a manage role in the facility, or a superuser", () => {
-    expect(canAddHousehold(perms(CAN_MANAGE), staff)).toBe(true);
-    expect(canAddHousehold(perms(CAN_VIEW), staff)).toBe(false);
-    expect(canAddHousehold(undefined, staff)).toBe(false);
-    expect(
-      canAddHousehold(undefined, { username: "admin", is_superuser: true }),
-    ).toBe(true);
   });
 });

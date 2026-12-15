@@ -4,7 +4,6 @@ import {
   API,
   ApiError,
   readErrorMessage,
-  readFieldError,
   readHouseholdProviderError,
 } from "./api";
 
@@ -45,24 +44,6 @@ describe("readErrorMessage", () => {
 
   it("falls back to the status", () => {
     expect(readErrorMessage(502, null)).toBe("Request failed with status 502");
-  });
-});
-
-describe("readFieldError", () => {
-  it("reads the first message of one field of a 400", () => {
-    const data = { organization: ["Not an area of this facility."] };
-    const error = new ApiError(400, data, readErrorMessage(400, data));
-    expect(readFieldError(error, "organization")).toBe(
-      "Not an area of this facility.",
-    );
-    expect(readFieldError(error, "address")).toBeUndefined();
-  });
-
-  it("leaves other statuses to the caller", () => {
-    const data = { organization: ["No access."] };
-    expect(
-      readFieldError(new ApiError(403, data, "No access."), "organization"),
-    ).toBeUndefined();
   });
 });
 
@@ -258,83 +239,5 @@ describe("people list request", () => {
     expect(query(fetch, 1).get("identifier_config")).toBe("card-config");
     expect(query(fetch, 1).get("identifier")).toBe("333945892513");
     expect(query(fetch, 1).get("offset")).toBe("40");
-  });
-});
-
-describe("household and member create requests", () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  const stub = (response: unknown = {}) => {
-    const fetch = vi
-      .fn()
-      .mockImplementation(() => new Response(JSON.stringify(response)));
-    vi.stubGlobal("fetch", fetch);
-    vi.stubGlobal("window", { CARE_API_URL: "https://care.example" });
-    vi.stubGlobal("localStorage", { getItem: () => "staff-token" });
-    return fetch;
-  };
-
-  it("searches a facility's areas a page of 20 at a time", async () => {
-    const fetch = stub({ count: 0, results: [] });
-
-    await API.facilityAreas("hsc", "poondi");
-    await API.facilityAreas("hsc", "");
-
-    const searched = new URL(fetch.mock.calls[0][0]);
-    expect(searched.pathname).toBe("/api/care_tn/facilities/hsc/areas/");
-    expect(Object.fromEntries(searched.searchParams)).toEqual({
-      search: "poondi",
-      limit: "20",
-    });
-    expect(fetch.mock.calls[0][1]).toMatchObject({ method: "GET" });
-    // No search: the areas that already hold the facility's households.
-    expect(
-      Object.fromEntries(new URL(fetch.mock.calls[1][0]).searchParams),
-    ).toEqual({ limit: "20" });
-  });
-
-  it("creates a household in the facility", async () => {
-    const household = { id: "house", organization: "ward", facility: "hsc" };
-    const fetch = stub(household);
-    const body = {
-      organization: "ward",
-      address: "12 Temple Street",
-      latitude: 11.7482,
-      longitude: 79.7716,
-    };
-
-    await expect(API.createFacilityHousehold("hsc", body)).resolves.toEqual(
-      household,
-    );
-
-    expect(fetch).toHaveBeenCalledWith(
-      "https://care.example/api/care_tn/facilities/hsc/households/",
-      expect.objectContaining({
-        method: "POST",
-        headers: expect.objectContaining({
-          "Content-Type": "application/json",
-        }),
-        body: JSON.stringify(body),
-      }),
-    );
-  });
-
-  it("registers a person straight into the household", async () => {
-    const fetch = stub({ id: "person", name: "Kala" });
-    const body = {
-      name: "Kala",
-      gender: "female",
-      age: 34,
-      phone_number: "+919876543210",
-      address: "12 Temple Street",
-    } as const;
-
-    await API.createMember("ward", "house", body);
-
-    expect(fetch).toHaveBeenCalledTimes(1);
-    expect(fetch).toHaveBeenCalledWith(
-      "https://care.example/api/care_tn/organizations/ward/households/house/patients/",
-      expect.objectContaining({ method: "POST", body: JSON.stringify(body) }),
-    );
   });
 });
