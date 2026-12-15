@@ -24,7 +24,12 @@ import {
 import { Skeleton } from "@/components/ui/care/skeleton";
 import { useIsMobile } from "@/components/ui/care/use-mobile";
 import { usePatientTags } from "@/hooks/queries";
-import { configuredTagColor, isTagExpired, tagLabel } from "@/lib/tags";
+import {
+  configuredTagColor,
+  isTagExpired,
+  tagExpiry,
+  tagLabel,
+} from "@/lib/tags";
 import { cn } from "@/lib/utils";
 import type { TagConfig, TagOption } from "@/types";
 
@@ -86,7 +91,7 @@ export function TagDot({
 export function TagBadge({ tag }: { tag: TagConfig }) {
   const { t, i18n } = useTranslation();
   const expired = isTagExpired(tag);
-  const expiry = tag.expiry ? new Date(tag.expiry) : null;
+  const expiry = tagExpiry(tag);
   const expiryText =
     expiry &&
     t(expired ? "mtm__tag_expired_at" : "mtm__tag_expires_at", {
@@ -128,7 +133,10 @@ export function TagBadge({ tag }: { tag: TagConfig }) {
   );
 }
 
-/** A person's tags as badges, or nothing when they have none. */
+/**
+ * A person's tags as badges, or nothing when they have none. A span, as it
+ * sits inside the inline text of a person's row.
+ */
 export function TagBadges({
   tags,
   className,
@@ -138,11 +146,11 @@ export function TagBadges({
 }) {
   if (tags.length === 0) return null;
   return (
-    <div className={className}>
+    <span className={className}>
       {tags.map((tag) => (
         <TagBadge key={tag.id} tag={tag} />
       ))}
-    </div>
+    </span>
   );
 }
 
