@@ -41,7 +41,7 @@ import {
   EmptyTitle,
 } from "@/components/ui/care/empty";
 import { Avatar } from "@/components/ui/care/person-avatar";
-import { Segmented } from "@/components/ui/segmented";
+import { Switch } from "@/components/ui/care/switch";
 import {
   useArea,
   useHousehold,
@@ -60,8 +60,6 @@ import { personTags } from "@/lib/tags";
 import { statusFromTags, tagsForStatus } from "@/lib/status";
 import { cn } from "@/lib/utils";
 import type { Household, HouseholdMember, HouseholdWrite } from "@/types";
-
-type Mark = "verified" | "not_verified";
 
 interface CardProps {
   household: Household;
@@ -176,9 +174,10 @@ function AddressCard({ household, canManage, update, busy }: CardProps) {
       },
     );
   };
-  const setStatus = (value: Mark | null) => {
-    const next = value ?? "not_visited";
-    if (busy || status === next) return;
+  const verified = status === "verified";
+  const setVerified = (checked: boolean) => {
+    if (busy || checked === verified) return;
+    const next = checked ? "verified" : "not_visited";
     update.mutate(
       { tags: tagsForStatus(household.tags, next) },
       { onSuccess: () => toast.success(t(`mtm__status_saved_${next}`)) },
@@ -253,30 +252,44 @@ function AddressCard({ household, canManage, update, busy }: CardProps) {
         </p>
       )}
 
-      <div className="flex flex-col gap-2">
-        <p className="text-sm font-medium text-muted-foreground">
-          {t("mtm__address_question")}
-        </p>
-        <Segmented<Mark>
-          label={t("mtm__visit_status")}
-          value={status === "not_visited" ? null : status}
-          disabled={!canManage || busy}
-          allowClear
-          onChange={setStatus}
-          options={[
-            { value: "verified", label: t("mtm__status_verified") },
-            {
-              value: "not_verified",
-              label: t("mtm__status_not_verified_short"),
-            },
-          ]}
-        />
-        {canManage && (
-          <p className="text-sm text-soft-foreground" role="status">
-            {savingStatus ? t("mtm__saving") : t(`mtm__status_hint_${status}`)}
-          </p>
+      <label
+        htmlFor="mtm-address-verified"
+        className={cn(
+          "flex items-center gap-3 rounded-lg border border-soft-border bg-soft-background px-3 py-2.5",
+          canManage && !busy && "cursor-pointer",
         )}
-      </div>
+      >
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="text-sm font-medium text-foreground">
+            {t("mtm__status_verified")}
+          </span>
+          {canManage && (
+            <span
+              id="mtm-address-verified-hint"
+              aria-hidden="true"
+              className="text-sm text-soft-foreground"
+            >
+              {savingStatus
+                ? t("mtm__saving")
+                : t(
+                    verified
+                      ? "mtm__confirmed_on_visit"
+                      : "mtm__confirm_at_house",
+                  )}
+            </span>
+          )}
+        </span>
+        <Switch
+          id="mtm-address-verified"
+          checked={verified}
+          aria-describedby={canManage ? "mtm-address-verified-hint" : undefined}
+          disabled={!canManage || busy}
+          onCheckedChange={setVerified}
+        />
+      </label>
+      <span className="sr-only" role="status">
+        {savingStatus ? t("mtm__saving") : ""}
+      </span>
 
       {(changes?.address !== undefined || changes?.tags !== undefined) &&
         update.error && <ErrorNotice error={update.error} />}
